@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "dsh-novel 工具",
+    "description": "把写小说的四段循环接进 DSH：查下一章该谁做什么、读章节、检索设定与伏笔、应用审校单。",
+    "detail": "docs/DETAIL.md"
+  }
+}

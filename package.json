@@ -14,7 +14,7 @@
     "setup": "node .agent/tools/setup.mjs",
     "doctor": "node .agent/tools/env.mjs",
     "embed": "node .agent/tools/embed.mjs",
-    "test": "node --test .agent/tests/orchestrate.test.mjs .agent/tests/index.test.mjs .agent/tests/search.test.mjs"
+    "test": "node --test .agent/tests/orchestrate.test.mjs .agent/tests/index.test.mjs .agent/tests/search.test.mjs .agent/tests/plugin.test.mjs"
   },
   "devDependencies": {
     "yaml": "^2.8.1"

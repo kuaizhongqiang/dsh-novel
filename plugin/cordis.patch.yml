@@ -1,0 +1,4 @@
+- insert:
+    - id: novel-tools
+      name: '@local/dsh-novel-tools'
+      config: {}
