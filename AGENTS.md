@@ -57,7 +57,7 @@
                          └─ 超限 / 严重冲突 / 上下文告急 → escalated，停下等人
 ```
 
-默认**只在 `escalated` 时停**。审核内部可以自己循环，人不必每章都在。一次运行的预算是 `run.maxChapters`（默认 100 章）或 `run.maxTokens`（默认 50 万，待压测），先到者停。
+默认**只在 `escalated` 时停**。审核内部可以自己循环，人不必每章都在。一次运行的预算是 `run.maxChapters`（默认 100 章）或 `run.maxContextPercent`（默认 50%，以 DSH 界面显示的上下文占用为准），先到者停。到线就停、写回 state、交接待续，不要硬撑到压缩。
 
 **单章完成的判定（Definition of Done）**：
 
