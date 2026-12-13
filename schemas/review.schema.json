@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuaizhongqiang/dsh-novel/schemas/review.schema.json",
+  "title": "审校单",
+  "description": "一章一份，reviews/NNNN.json。conflicts 非空即不通过。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["chapter", "scores", "total", "pass", "conflicts", "mustFix", "escalate", "reviewedAt"],
+  "properties": {
+    "chapter": { "type": "integer", "minimum": 1 },
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["continuity", "character", "pacing", "payoff", "prose"],
+      "properties": {
+        "continuity": { "$ref": "#/$defs/score" },
+        "character": { "$ref": "#/$defs/score" },
+        "pacing": { "$ref": "#/$defs/score" },
+        "payoff": { "$ref": "#/$defs/score" },
+        "prose": { "$ref": "#/$defs/score" }
+      }
+    },
+    "total": { "type": "number", "minimum": 0, "maximum": 10 },
+    "pass": { "type": "boolean" },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "detail"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["canon", "timeline", "name", "character", "other"] },
+          "detail": { "type": "string", "minLength": 1 },
+          "chapter": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "mustFix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["where", "what"],
+        "properties": {
+          "where": { "type": "string", "minLength": 1 },
+          "what": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "suggestions": { "type": "array", "items": { "type": "string" } },
+    "escalate": { "type": "boolean" },
+    "escalateReason": {
+      "type": "string",
+      "enum": ["conflict", "maxRevise", "context", "qualityDrop", "other"]
+    },
+    "oneLine": { "type": "string", "description": "一句话结论，给人看的" },
+    "reviewedAt": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "score": { "type": "number", "minimum": 0, "maximum": 10 }
+  }
+}

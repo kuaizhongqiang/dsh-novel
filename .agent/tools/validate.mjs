@@ -86,6 +86,15 @@ if (existsSync(worksDir)) {
       try {
         const st = JSON.parse(readFileSync(stateFile, 'utf8'));
         if (st.book !== name) errors.push(`works/${name}/state.json: book 字段应为 "${name}"`);
+        const phases = ['ideation', 'outlining', 'drafting', 'paused', 'done'];
+        const statuses = ['outlined', 'writing', 'reviewing', 'passed', 'escalated'];
+        if (!phases.includes(st.phase)) errors.push(`works/${name}/state.json: phase 非法：${st.phase}`);
+        if (!statuses.includes(st.chapterStatus)) {
+          errors.push(`works/${name}/state.json: chapterStatus 非法：${st.chapterStatus}`);
+        }
+        if (!Number.isInteger(st.reviseRounds) || st.reviseRounds < 0) {
+          errors.push(`works/${name}/state.json: reviseRounds 应为非负整数`);
+        }
       } catch {
         /* 上面的通用解析已报错 */
       }
@@ -127,8 +136,23 @@ if (existsSync(worksDir)) {
         if (!f.endsWith('.json')) continue;
         try {
           const rv = JSON.parse(readFileSync(path.join(reviewsDir, f), 'utf8'));
-          for (const key of ['chapter', 'scores', 'total', 'pass']) {
+          for (const key of ['chapter', 'scores', 'total', 'pass', 'conflicts', 'mustFix', 'escalate', 'reviewedAt']) {
             if (!(key in rv)) errors.push(`works/${name}/reviews/${f}: 缺少字段 ${key}`);
+          }
+          for (const dim of ['continuity', 'character', 'pacing', 'payoff', 'prose']) {
+            const v = rv?.scores?.[dim];
+            if (typeof v !== 'number' || v < 0 || v > 10) {
+              errors.push(`works/${name}/reviews/${f}: scores.${dim} 应为 0-10 数字`);
+            }
+          }
+          if (typeof rv.total !== 'number' || rv.total < 0 || rv.total > 10) {
+            errors.push(`works/${name}/reviews/${f}: total 应为 0-10 数字`);
+          }
+          if (Array.isArray(rv.conflicts) && rv.conflicts.length > 0 && rv.pass === true) {
+            errors.push(`works/${name}/reviews/${f}: conflicts 非空却 pass=true（契约冲突）`);
+          }
+          if (rv.escalate === true && !rv.escalateReason) {
+            errors.push(`works/${name}/reviews/${f}: escalate=true 但没有 escalateReason`);
           }
         } catch {
           /* 通用解析已报错 */

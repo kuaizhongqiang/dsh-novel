@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kuaizhongqiang/dsh-novel/schemas/state.schema.json",
+  "title": "作品进度",
+  "description": "works/<book>/state.json。只放进度，不放规则；规则在 book.yml。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["book", "title", "phase", "volume", "chapter", "chapterStatus", "reviseRounds", "quality", "updatedAt"],
+  "properties": {
+    "book": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "phase": { "type": "string", "enum": ["ideation", "outlining", "drafting", "paused", "done"] },
+    "volume": { "type": "integer", "minimum": 1 },
+    "chapter": { "type": "integer", "minimum": 1 },
+    "chapterStatus": {
+      "type": "string",
+      "enum": ["outlined", "writing", "reviewing", "passed", "escalated"]
+    },
+    "reviseRounds": { "type": "integer", "minimum": 0 },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["last", "avg10", "trend"],
+      "properties": {
+        "last": { "type": ["number", "null"], "minimum": 0, "maximum": 10 },
+        "avg10": { "type": ["number", "null"], "minimum": 0, "maximum": 10 },
+        "trend": { "type": "string", "enum": ["up", "flat", "down"] }
+      }
+    },
+    "pendingProposals": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": ["string", "null"], "format": "date-time" }
+  }
+}
