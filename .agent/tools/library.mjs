@@ -93,8 +93,10 @@ export function parseProposals(bookDir) {
     if (!f.endsWith('.md') || f === 'README.md' || f.startsWith('_')) continue;
     const raw = readText(path.join(dir, f));
     const meta = readFrontMatter(raw);
+    // 有的提案没写 id；用文件名里的 P-YYYYMMDD-NN 兜底，别把标题当 id。
+    const idFromName = /^P-\d{8}-\d+/.exec(f)?.[0];
     rows.push({
-      id: meta.id ?? f.replace(/\.md$/, ''),
+      id: meta.id ?? idFromName ?? f.replace(/\.md$/, ''),
       title: f.replace(/\.md$/, '').replace(/^P-\d{8}-\d+-/, ''),
       status: meta.status ?? 'proposed',
       created: meta.created ?? null,
