@@ -1,0 +1,14 @@
+{
+  "name": "dsh-novel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "用 DeepSeek Harness 写网络小说的模式",
+  "scripts": {
+    "validate": "node .agent/tools/validate.mjs",
+    "new-book": "node .agent/tools/new-book.mjs"
+  },
+  "devDependencies": {
+    "yaml": "^2.8.1"
+  }
+}
