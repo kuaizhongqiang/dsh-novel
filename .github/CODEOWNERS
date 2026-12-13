@@ -1,0 +1,5 @@
+# 默认规则：所有变更都需要仓库所有者审批
+#
+# 所有者（@kuaizhongqiang）以管理员身份合并自己的 PR 时走 admin 旁路；
+# 其他贡献者的 PR 必须由所有者批准后才能合并。
+* @kuaizhongqiang
