@@ -22,6 +22,8 @@
 | `works/<book>/canon/agent/` | 结构化设定（YAML，权威）：世界、人物、地点、组织、名词、时间线、金手指、小传 | 全部角色 | **仅大纲角色 + 人** |
 | `works/<book>/canon/human/` | 人读简版（Markdown） | 全部角色 | **人**；大纲角色负责把人工改动回写 agent 版 |
 | `works/<book>/canon/proposals/` | 设定变更提案 | 全部角色 | 全部角色可新建；人改状态；大纲应用后归档 |
+| `works/<book>/style/` | 文风档案与样例 | 写作、审核 | **仅人 + 大纲角色** |
+| `works/<book>/index/` | 检索索引（生成物） | 阅读器、检索工具 | 索引工具（不手改） |
 | `works/<book>/outline/` | 卷纲、章纲、伏笔表 | 全部角色 | **仅大纲角色 + 人** |
 | `works/<book>/chapters/` | 正文，`NNNN-标题.md` | 写作、审核 | **仅写作角色** |
 | `works/<book>/reviews/` | 审校单，`NNNN.json` | 写作、大纲 | **仅审核角色** |

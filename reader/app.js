@@ -151,6 +151,11 @@
     app.innerHTML = `
       <h1>${esc(book.title)}</h1>
       <div class="meta">${esc(book.oneLiner)} · ${book.chapters.length} 章 · 当前第 ${book.chapter} 章</div>
+      ${
+        book.style && book.style.tags.length
+          ? `<div class="meta">文风：${book.style.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join(' ')}</div>`
+          : ''
+      }
       <div class="tabs">${tabs
         .map(
           ([key, label]) =>
