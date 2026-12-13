@@ -112,9 +112,31 @@ async function chapterPayload(root, book, chapter) {
   return { n: chapter, title, file: path.relative(root, file).split(path.sep).join('/'), content: body, review: reviewSummary(root, book, chapter) };
 }
 
+// 只接受本机回环访问：这些路由读的是作品正文，不走 DSH 的登录态，
+// 所以要自己挡住隧道/反代过来的请求（隧道会把 Host 换成公网域名）。
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+function isLoopback(request) {
+  // 真实 HTTP 请求一定有 Host；构造成 Request 对象时（测试）退回 URL 的 host。
+  const raw = String(request.headers.get('host') ?? new URL(request.url).host ?? '').toLowerCase();
+  const hostname = raw.startsWith('[') ? raw.slice(0, raw.indexOf(']') + 1) : raw.split(':')[0];
+  if (!LOOPBACK_HOSTS.has(hostname)) return false;
+  const origin = request.headers.get('origin');
+  if (origin) {
+    try {
+      const originHost = new URL(origin).hostname.toLowerCase();
+      if (!LOOPBACK_HOSTS.has(originHost)) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 async function handleApi(root, name, request) {
   const url = new URL(request.url);
   const params = url.searchParams;
+  if (!isLoopback(request)) return json({ error: '只接受本机访问' }, 403);
 
   if (request.method === 'GET' && name === 'index') {
     const { books } = await shelf(root);
@@ -296,7 +318,9 @@ export function apply(ctx, config = {}) {
         webServer.register({
           kind: 'exact',
           path: routePath,
-          auth: 'required',
+          // 面板的 fetch 带不上 DSH 的登录凭据（这台部署里 auth:'required' 对浏览器
+          // 侧一律 404），所以路由本身不设登录态，改由 isLoopback 挡住非本机来源。
+          auth: 'anonymous',
           resource: (request) => handleApi(root, name, request),
         }),
       );

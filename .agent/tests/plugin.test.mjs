@@ -170,7 +170,8 @@ test('dispose 会注销全部工具', () => {
 function api(routes, path, init) {
   const route = routes.get(path.split('?')[0]);
   assert.ok(route, `没有注册路由 ${path}`);
-  return route.resource(new Request(`http://local${path}`, init));
+  const request = new Request(`http://127.0.0.1:51531${path}`, init);
+  return route.resource(request);
 }
 
 test('注册四条精确只读路由，都要登录', () => {
@@ -182,10 +183,29 @@ test('注册四条精确只读路由，都要登录', () => {
   );
   for (const route of routes.values()) {
     assert.equal(route.kind, 'exact');
-    assert.equal(route.auth, 'required');
+    assert.equal(route.auth, 'anonymous');
   }
   dispose();
   assert.equal(routes.size, 0);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('只接受本机回环请求：非 loopback 的 Host / Origin 一律 403', async () => {
+  const root = makeBook();
+  const { routes } = mount(root);
+  const route = routes.get('/api/novel/v1/library');
+  // 隧道 / 反代会把 Host 换成公网域名
+  const tunneled = await route.resource(new Request('http://novel.example.com/api/novel/v1/library'));
+  assert.equal(tunneled.status, 403);
+  assert.match((await tunneled.json()).error, /只接受本机访问/);
+  // 本机 Host 但跨站 Origin（CSRF）
+  const crossSite = await route.resource(
+    new Request('http://127.0.0.1:51531/api/novel/v1/library', { headers: { origin: 'https://evil.example' } }),
+  );
+  assert.equal(crossSite.status, 403);
+  // localhost 也算本机
+  const ok = await route.resource(new Request('http://localhost:51531/api/novel/v1/library'));
+  assert.equal(ok.status, 200);
   rmSync(root, { recursive: true, force: true });
 });
 
