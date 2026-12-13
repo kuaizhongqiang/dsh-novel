@@ -168,17 +168,22 @@ test('dispose 会注销全部工具', () => {
 // --- 面板数据入口（/api/novel/v1/）---
 
 function api(routes, path, init) {
-  const route = routes.get('/api/novel/v1/');
-  assert.ok(route, '没有注册 /api/novel/v1/ 前缀路由');
+  const route = routes.get(path.split('?')[0]);
+  assert.ok(route, `没有注册路由 ${path}`);
   return route.resource(new Request(`http://local${path}`, init));
 }
 
-test('注册只读面板入口：前缀路由 + 需要登录', () => {
+test('注册四条精确只读路由，都要登录', () => {
   const root = makeBook();
   const { routes, dispose } = mount(root);
-  const route = routes.get('/api/novel/v1/');
-  assert.equal(route.kind, 'prefix');
-  assert.equal(route.auth, 'required');
+  assert.deepEqual(
+    [...routes.keys()],
+    ['/api/novel/v1/', '/api/novel/v1/library', '/api/novel/v1/chapter', '/api/novel/v1/proposal'],
+  );
+  for (const route of routes.values()) {
+    assert.equal(route.kind, 'exact');
+    assert.equal(route.auth, 'required');
+  }
   dispose();
   assert.equal(routes.size, 0);
   rmSync(root, { recursive: true, force: true });
@@ -233,8 +238,8 @@ test('/chapter 缺章或参数非法时明确报错', async () => {
   assert.match((await missing.json()).error, /没有第 9 章/);
   const bad = await api(routes, '/api/novel/v1/chapter?book=demo');
   assert.equal(bad.status, 400);
-  const unknown = await api(routes, '/api/novel/v1/nope');
-  assert.equal(unknown.status, 404);
+  // 未知路径不注册路由，由 webServer 直接 404（不会落到我们的处理器）
+  assert.equal(routes.get('/api/novel/v1/nope'), undefined);
   rmSync(root, { recursive: true, force: true });
 });
 

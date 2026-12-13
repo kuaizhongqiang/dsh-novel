@@ -15,10 +15,17 @@ const TOOLS_DIR = path.join(REPO_ROOT, '.agent', 'tools');
 // webServer 用 ctx.get 取，缺它的 profile 里工具照常可用。
 export const inject = ['tools'];
 
-// 面板（Client 半）读数据的只读 HTTP 入口。前缀路由，落在 webServer 上；
+// 面板（Client 半）读数据的只读 HTTP 入口，落在 webServer 上；
 // 面板与阅读器都走这一条，避免两套数据整形（ADR-0019）。
-// 带 v1：面板与未来的阅读器按同一形状取数，整形变了再加 v2，不悄悄改语义。
-const API_PREFIX = '/api/novel/v1/';
+// 带 v1：形状变了再加 v2，不悄悄改语义。三条**精确**路由而不是一条前缀路由：
+// 路径少一层匹配歧义（最长前缀 / 尾斜杠），排查时一眼能看出路由在不在。
+const API_BASE = '/api/novel/v1';
+const API_ROUTES = [
+  ['index', `${API_BASE}/`],
+  ['library', `${API_BASE}/library`],
+  ['chapter', `${API_BASE}/chapter`],
+  ['proposal', `${API_BASE}/proposal`],
+];
 
 const pad = (n) => String(n).padStart(4, '0');
 const text = (value) => [{ type: 'text', text: String(value) }];
@@ -105,21 +112,20 @@ async function chapterPayload(root, book, chapter) {
   return { n: chapter, title, file: path.relative(root, file).split(path.sep).join('/'), content: body, review: reviewSummary(root, book, chapter) };
 }
 
-async function handleApi(root, request) {
+async function handleApi(root, name, request) {
   const url = new URL(request.url);
-  const route = url.pathname.slice(API_PREFIX.length - 1); // 保留前导 /
   const params = url.searchParams;
 
-  if (request.method === 'GET' && (route === '/' || route === '')) {
+  if (request.method === 'GET' && name === 'index') {
     const { books } = await shelf(root);
-    return json({ ok: true, books: books.length, prefix: API_PREFIX });
+    return json({ ok: true, books: books.length, base: API_BASE });
   }
 
-  if (request.method === 'GET' && route === '/library') {
+  if (request.method === 'GET' && name === 'library') {
     return json(await shelf(root));
   }
 
-  if (request.method === 'GET' && route === '/chapter') {
+  if (request.method === 'GET' && name === 'chapter') {
     const book = params.get('book');
     const n = Number(params.get('n'));
     if (!book || !Number.isInteger(n) || n < 1) return json({ error: '需要 book 与正整数 n' }, 400);
@@ -128,7 +134,7 @@ async function handleApi(root, request) {
     return json(payload);
   }
 
-  if (request.method === 'POST' && route === '/proposal') {
+  if (request.method === 'POST' && name === 'proposal') {
     let body;
     try {
       body = await request.json();
@@ -140,7 +146,7 @@ async function handleApi(root, request) {
     return json(result, result.ok ? 200 : 400);
   }
 
-  return json({ error: `未知路由 ${url.pathname}`, routes: ['/library', '/chapter', '/proposal'] }, 404);
+  return json({ error: `未知路由 ${url.pathname}`, routes: API_ROUTES.map((r) => r[1]) }, 404);
 }
 
 export function apply(ctx, config = {}) {
@@ -285,14 +291,16 @@ export function apply(ctx, config = {}) {
   // webServer 是可选依赖：没有它的 profile 里工具照常可用，只是没有面板数据入口
   const webServer = ctx.get ? ctx.get('webServer') : undefined;
   if (webServer) {
-    disposers.push(
-      webServer.register({
-        kind: 'prefix',
-        path: API_PREFIX,
-        auth: 'required',
-        resource: (request) => handleApi(root, request),
-      }),
-    );
+    for (const [name, routePath] of API_ROUTES) {
+      disposers.push(
+        webServer.register({
+          kind: 'exact',
+          path: routePath,
+          auth: 'required',
+          resource: (request) => handleApi(root, name, request),
+        }),
+      );
+    }
   }
 
   return flush;
