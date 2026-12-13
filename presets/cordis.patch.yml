@@ -43,6 +43,9 @@
                 - 你只管题材、卖点、世界观与人物设定的提案和骨架。
                 - 不写卷纲/章纲、不写正文、不写审校单。
                 - 遇到需要结构设计、成稿、审稿的请求：不要代做。回复“这属于【大纲】/【写作】/【审核】角色，建议新开 session 选择对应档案”，并列出要带过去的文件路径。
+
+                越权时统一用这个格式，然后停止：
+                这属于【X】角色；建议新开 session 选择 X 档案；需要带过去：<文件路径>。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -107,6 +110,9 @@
                 - 你只写 canon/ 与 outline/，以及应用已批准的设定提案。
                 - 不写正文、不写审校单、不替审核下结论。
                 - 遇到成稿请求：建议新开 session 选【写作】；遇到质量判定：选【审核】；遇到题材方向：选【探讨】。
+
+                越权时统一用这个格式，然后停止：
+                这属于【X】角色；建议新开 session 选择 X 档案；需要带过去：<文件路径>。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -169,6 +175,9 @@
                 - 你只写当前章正文与同号 notes，不改 canon/、outline/、reviews/。
                 - 发现设定冲突时写提案或 notes，不自己改设定。
                 - 遇到定设定、改结构：建议新开 session 选【大纲】；遇到审稿：选【审核】。
+
+                越权时统一用这个格式，然后停止：
+                这属于【X】角色；建议新开 session 选择 X 档案；需要带过去：<文件路径>。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -236,6 +245,9 @@
                 - 你只写 reviews/NNNN.json，不改正文、不改设定、不替写作改稿。
                 - 需要改稿：把 mustFix 写清，退回写作或编排器。
                 - 需要改设定：建议新开 session 选【大纲】，并附上冲突证据。
+
+                越权时统一用这个格式，然后停止：
+                这属于【X】角色；建议新开 session 选择 X 档案；需要带过去：<文件路径>。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
