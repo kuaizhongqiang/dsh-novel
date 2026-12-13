@@ -7,7 +7,25 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // 工具实现固定在插件所在的仓库里（plugin/ 的上一级）
-const TOOLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.agent', 'tools');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '..');
+const TOOLS_DIR = path.join(REPO_ROOT, '.agent', 'tools');
+
+// ctx.tools 必须先声明再用（cordis 的 inject 是硬依赖声明）；
+// webServer 用 ctx.get 取，缺它的 profile 里工具照常可用。
+export const inject = ['tools'];
+
+// 面板（Client 半）读数据的只读 HTTP 入口，落在 webServer 上；
+// 面板与阅读器都走这一条，避免两套数据整形（ADR-0019）。
+// 带 v1：形状变了再加 v2，不悄悄改语义。三条**精确**路由而不是一条前缀路由：
+// 路径少一层匹配歧义（最长前缀 / 尾斜杠），排查时一眼能看出路由在不在。
+const API_BASE = '/api/novel/v1';
+const API_ROUTES = [
+  ['index', `${API_BASE}/`],
+  ['library', `${API_BASE}/library`],
+  ['chapter', `${API_BASE}/chapter`],
+  ['proposal', `${API_BASE}/proposal`],
+];
 
 const pad = (n) => String(n).padStart(4, '0');
 const text = (value) => [{ type: 'text', text: String(value) }];
@@ -64,9 +82,103 @@ function reviewSummary(root, book, chapter) {
   }
 }
 
-export function apply(ctx, config = {}) {
-  const root = config.root ?? process.cwd();
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
 
+// 面板要的是「书架 + 目录 + 提案箱」，不需要正文全文；正文按章另取。
+async function shelf(root) {
+  const { buildLibrary } = (await tools()).library;
+  const lib = buildLibrary(root, { withContent: false });
+  return { generatedAt: lib.generatedAt, books: lib.books };
+}
+
+async function chapterPayload(root, book, chapter) {
+  const file = readChapter(root, book, chapter);
+  if (!file) return null;
+  const raw = readFileSync(file, 'utf8');
+  const lines = raw.split(/\r?\n/);
+  const headIdx = lines.findIndex((l) => l.trim().startsWith('#'));
+  let title = path.basename(file).replace(/^\d{4}-/, '').replace(/\.md$/, '');
+  let body = raw;
+  if (headIdx >= 0) {
+    const hm = /^#+\s*(?:第\s*\d+\s*章[　\s]*)?(.*)$/.exec(lines[headIdx].trim());
+    if (hm && hm[1].trim()) title = hm[1].trim();
+    body = lines.slice(headIdx + 1).join('\n').replace(/^\s*\n/, '');
+  }
+  return { n: chapter, title, file: path.relative(root, file).split(path.sep).join('/'), content: body, review: reviewSummary(root, book, chapter) };
+}
+
+// 只接受本机回环访问：这些路由读的是作品正文，不走 DSH 的登录态，
+// 所以要自己挡住隧道/反代过来的请求（隧道会把 Host 换成公网域名）。
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+function isLoopback(request) {
+  // 真实 HTTP 请求一定有 Host；构造成 Request 对象时（测试）退回 URL 的 host。
+  const raw = String(request.headers.get('host') ?? new URL(request.url).host ?? '').toLowerCase();
+  const hostname = raw.startsWith('[') ? raw.slice(0, raw.indexOf(']') + 1) : raw.split(':')[0];
+  if (!LOOPBACK_HOSTS.has(hostname)) return false;
+  const origin = request.headers.get('origin');
+  if (origin) {
+    try {
+      const originHost = new URL(origin).hostname.toLowerCase();
+      if (!LOOPBACK_HOSTS.has(originHost)) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function handleApi(root, name, request) {
+  const url = new URL(request.url);
+  const params = url.searchParams;
+  if (!isLoopback(request)) return json({ error: '只接受本机访问' }, 403);
+
+  if (request.method === 'GET' && name === 'index') {
+    const { books } = await shelf(root);
+    return json({ ok: true, books: books.length, base: API_BASE });
+  }
+
+  if (request.method === 'GET' && name === 'library') {
+    return json(await shelf(root));
+  }
+
+  if (request.method === 'GET' && name === 'chapter') {
+    const book = params.get('book');
+    const n = Number(params.get('n'));
+    if (!book || !Number.isInteger(n) || n < 1) return json({ error: '需要 book 与正整数 n' }, 400);
+    const payload = await chapterPayload(root, book, n);
+    if (!payload) return json({ error: `works/${book} 没有第 ${n} 章正文` }, 404);
+    return json(payload);
+  }
+
+  if (request.method === 'POST' && name === 'proposal') {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: '请求体不是 JSON' }, 400);
+    }
+    const { setProposalStatus } = (await tools()).library;
+    const result = setProposalStatus(root, String(body?.book ?? ''), String(body?.id ?? ''), String(body?.status ?? ''));
+    return json(result, result.ok ? 200 : 400);
+  }
+
+  return json({ error: `未知路由 ${url.pathname}`, routes: API_ROUTES.map((r) => r[1]) }, 404);
+}
+
+export function apply(ctx, config = {}) {
+  // 默认用插件所在的仓库根（plugin/ 的上一级）：进程工作目录是 DSH 的目录，
+  // 拿它当作品根只会找不到 works/。作品在别处时用 config.root 指过去。
+  const root = config.root ?? REPO_ROOT;
+
+  // 注册即资源：disposers 同时由返回的清理函数与 fiber effect 负责。
+  // 只靠返回的清理在 HMR 重载时会漏，漏掉的 webServer 路由会让下一次激活
+  // 撞上“duplicate prefix route”，所以这里再挂一份 ctx.effect。
   const disposers = [
     ctx.tools.register({
       name: 'novel_next',
@@ -193,7 +305,27 @@ export function apply(ctx, config = {}) {
     }),
   ];
 
-  return () => {
-    for (const dispose of disposers) dispose();
+  const flush = () => {
+    for (const dispose of disposers.splice(0)) dispose();
   };
+  if (typeof ctx.effect === 'function') ctx.effect(() => flush);
+
+  // webServer 是可选依赖：没有它的 profile 里工具照常可用，只是没有面板数据入口
+  const webServer = ctx.get ? ctx.get('webServer') : undefined;
+  if (webServer) {
+    for (const [name, routePath] of API_ROUTES) {
+      disposers.push(
+        webServer.register({
+          kind: 'exact',
+          path: routePath,
+          // 面板的 fetch 带不上 DSH 的登录凭据（这台部署里 auth:'required' 对浏览器
+          // 侧一律 404），所以路由本身不设登录态，改由 isLoopback 挡住非本机来源。
+          auth: 'anonymous',
+          resource: (request) => handleApi(root, name, request),
+        }),
+      );
+    }
+  }
+
+  return flush;
 }

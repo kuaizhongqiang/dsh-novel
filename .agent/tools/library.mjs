@@ -73,7 +73,67 @@ function latestScore(bookDir, n) {
   return null;
 }
 
-export function buildLibrary(root = DEFAULT_ROOT) {
+// 提案是带 YAML 头的 Markdown（`canon/proposals/P-YYYYMMDD-NN-短标题.md`），
+// 状态取 front matter 的 status（proposed / approved / rejected / applied）。
+function readFrontMatter(raw) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw);
+  if (!m) return {};
+  try {
+    return YAML.parse(m[1]) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export function parseProposals(bookDir) {
+  const dir = path.join(bookDir, 'canon', 'proposals');
+  if (!existsSync(dir)) return [];
+  const rows = [];
+  for (const f of readdirSync(dir).sort()) {
+    if (!f.endsWith('.md') || f === 'README.md' || f.startsWith('_')) continue;
+    const raw = readText(path.join(dir, f));
+    const meta = readFrontMatter(raw);
+    // 有的提案没写 id；用文件名里的 P-YYYYMMDD-NN 兜底，别把标题当 id。
+    const idFromName = /^P-\d{8}-\d+/.exec(f)?.[0];
+    rows.push({
+      id: meta.id ?? idFromName ?? f.replace(/\.md$/, ''),
+      title: f.replace(/\.md$/, '').replace(/^P-\d{8}-\d+-/, ''),
+      status: meta.status ?? 'proposed',
+      created: meta.created ?? null,
+      affects: meta.affects ?? '',
+      file: `canon/proposals/${f}`,
+    });
+  }
+  // 待审批的排前面，其余按 id 倒序（新的在前）
+  const rank = { proposed: 0, approved: 1, rejected: 2, applied: 3 };
+  return rows.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || b.id.localeCompare(a.id));
+}
+
+const PROPOSAL_STATUSES = ['proposed', 'approved', 'rejected', 'applied'];
+
+// 人改状态的唯一入口：只动 front matter 的 `status:` 一行，其余字节原样保留。
+export function setProposalStatus(root = DEFAULT_ROOT, book, id, status) {
+  if (!PROPOSAL_STATUSES.includes(status)) {
+    return { ok: false, error: `status 必须是 ${PROPOSAL_STATUSES.join(' / ')}` };
+  }
+  const dir = path.join(root, 'works', String(book), 'canon', 'proposals');
+  if (!existsSync(dir)) return { ok: false, error: `没有 canon/proposals：works/${book}` };
+  const file = readdirSync(dir).find((f) => f.endsWith('.md') && (f === `${id}.md` || f.startsWith(`${id}-`)));
+  if (!file) return { ok: false, error: `找不到提案 ${id}` };
+
+  const full = path.join(dir, file);
+  const raw = readText(full);
+  const m = /^(---\r?\n)([\s\S]*?)(\r?\n---)/.exec(raw);
+  if (!m) return { ok: false, error: `${file} 没有 YAML 头，不猜它的状态` };
+  const head = m[2];
+  if (!/^status:/m.test(head)) return { ok: false, error: `${file} 的 YAML 头没有 status 字段` };
+  const nextHead = head.replace(/^status:.*$/m, `status: ${status}`);
+  writeFileSync(full, raw.replace(head, nextHead), 'utf8');
+  return { ok: true, id, status, file: `canon/proposals/${file}` };
+}
+
+export function buildLibrary(root = DEFAULT_ROOT, options = {}) {
+  const withContent = options.withContent !== false;
   const worksDir = path.join(root, 'works');
   const books = [];
   if (!existsSync(worksDir)) return { generatedAt: new Date().toISOString(), books };
@@ -117,7 +177,7 @@ export function buildLibrary(root = DEFAULT_ROOT) {
           status: chapterStatus(dir, n, st),
           score: latestScore(dir, n),
           words: (raw.match(/[\u4e00-\u9fff]/g) || []).length,
-          content,
+          ...(withContent ? { content } : {}),
         });
       }
     }
@@ -144,6 +204,7 @@ export function buildLibrary(root = DEFAULT_ROOT) {
             status: c.status,
           }))
         : [],
+      proposals: parseProposals(dir),
       threads: parseThreads(path.join(dir, 'outline', 'threads.md')),
       style: { tags: Array.isArray(style?.tags) ? style.tags : [], description: style?.description ?? '' },
     });

@@ -34,7 +34,7 @@ docs/          策划与设计：愿景、架构、档案、阅读器、路线�
 config/        全局默认与各平台规则（defaults.yml + platforms/）
 templates/     作品模板：book.yml / state.json / canon / outline 骨架
 presets/       四档案的 DSH preset 声明（bundle，可安装）
-plugin/        DSH Host 工具 bundle：novel_next / novel_read / novel_search / novel_apply
+plugin/        DSH bundle：Host 工具 novel_next / novel_read / novel_search / novel_apply + 书架面板
 .agent/        仓库内工具（校验、编排、阅读器数据层、检索、索引）与测试
 reader/        阅读器（M3 落地）
 works/         作品实例，一部作品一个目录
