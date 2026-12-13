@@ -32,7 +32,7 @@ gate:
 
 run:
   maxChapters: 100        # 一次运行最多推进多少章
-  maxTokens: 500000       # 上下文预算，到顶就停（阈值待压测）
+  maxContextPercent: 50   # 上下文占用上限，以 DSH 界面显示的百分比为准；到线即停
 
 schedule:
   chaptersPerDay: 2
