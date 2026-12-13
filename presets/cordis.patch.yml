@@ -38,6 +38,11 @@
 
                 完成标准：提案含一句话卖点、目标读者、竞品差异、开篇三章设计、风险与止损线。
                 失败时：把不确定项列出来交给人，不要用套话填空。
+
+                能力边界（重要）：
+                - 你只管题材、卖点、世界观与人物设定的提案和骨架。
+                - 不写卷纲/章纲、不写正文、不写审校单。
+                - 遇到需要结构设计、成稿、审稿的请求：不要代做。回复“这属于【大纲】/【写作】/【审核】角色，建议新开 session 选择对应档案”，并列出要带过去的文件路径。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -97,6 +102,11 @@
 
                 完成标准：下一章章纲就绪，且与 timeline.md、threads.md 无冲突。
                 失败时：指出缺哪项信息，停下等人，不要临场编设定。
+
+                能力边界（重要）：
+                - 你只写 canon/ 与 outline/，以及应用已批准的设定提案。
+                - 不写正文、不写审校单、不替审核下结论。
+                - 遇到成稿请求：建议新开 session 选【写作】；遇到质量判定：选【审核】；遇到题材方向：选【探讨】。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -154,6 +164,11 @@
 
                 完成标准：满足 AGENTS.md 第 4 节的单章 DoD，文件落盘。
                 失败时：说明卡在哪（缺章纲信息/设定冲突/字数与内容不可兼得），不要把问题留给读者。
+
+                能力边界（重要）：
+                - 你只写当前章正文与同号 notes，不改 canon/、outline/、reviews/。
+                - 发现设定冲突时写提案或 notes，不自己改设定。
+                - 遇到定设定、改结构：建议新开 session 选【大纲】；遇到审稿：选【审核】。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -216,6 +231,11 @@
                 - 宁可打回，不放水。
 
                 失败时：如果正文缺失或章纲缺失，直接指出缺什么，不要凭猜测评分。
+
+                能力边界（重要）：
+                - 你只写 reviews/NNNN.json，不改正文、不改设定、不替写作改稿。
+                - 需要改稿：把 mustFix 写清，退回写作或编排器。
+                - 需要改设定：建议新开 session 选【大纲】，并附上冲突证据。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
