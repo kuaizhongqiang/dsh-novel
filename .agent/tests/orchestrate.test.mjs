@@ -79,14 +79,14 @@ test('outlined 有章纲时交给写作', () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-test('writing 有正文时交给审核', () => {
-  const root = makeRoot({ outline: '章纲', chapter: BODY, state: { chapterStatus: 'writing' } });
+test('有章纲和正文时交给审核', () => {
+  const root = makeRoot({ outline: '章纲', chapter: BODY });
   assert.equal(computeNext(root, 'demo').action, 'review');
   rmSync(root, { recursive: true, force: true });
 });
 
-test('reviewing 有审校单时交给编排器 apply', () => {
-  const root = makeRoot({ chapter: BODY, review: passReview(), state: { chapterStatus: 'reviewing' } });
+test('有审校单时交给编排器 apply', () => {
+  const root = makeRoot({ outline: '章纲', chapter: BODY, review: passReview(), state: { chapterStatus: 'reviewing' } });
   assert.equal(computeNext(root, 'demo').action, 'apply');
   rmSync(root, { recursive: true, force: true });
 });

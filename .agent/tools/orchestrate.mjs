@@ -112,27 +112,17 @@ export function computeNext(root, slug, options = {}) {
   const draft = chapterFile(root, slug, chapter);
   const review = reviewFile(root, slug, chapter);
 
-  switch (state.chapterStatus) {
-    case 'outlined':
-      if (!outline) {
-        return { ...detail, action: 'outline', actor: '大纲', reason: `缺 outline/chapters/${pad(chapter)}.md` };
-      }
-      return { ...detail, action: 'write', actor: '写作', outline: path.relative(root, outline) };
-    case 'writing':
-      if (!draft) {
-        return { ...detail, action: 'write', actor: '写作', reason: '正文文件不存在', outline: outline && path.relative(root, outline) };
-      }
-      return { ...detail, action: 'review', actor: '审核', chapter: chapter, file: path.relative(root, draft) };
-    case 'reviewing':
-      if (!review) {
-        return { ...detail, action: 'review', actor: '审核', reason: '审校单不存在' };
-      }
-      return { ...detail, action: 'apply', actor: '编排器', review: path.relative(root, review) };
-    case 'passed':
-      return { ...detail, action: 'outline', actor: '大纲', reason: '上一章已过，准备下一章章纲' };
-    default:
-      return { ...detail, action: 'stop', reason: `未知 chapterStatus：${state.chapterStatus}` };
+  // 以文件为准，状态只作展示：章纲 → 正文 → 审校单 → 应用。
+  if (!outline) {
+    return { ...detail, action: 'outline', actor: '大纲', reason: `缺 outline/chapters/${pad(chapter)}.md` };
   }
+  if (!draft) {
+    return { ...detail, action: 'write', actor: '写作', outline: path.relative(root, outline) };
+  }
+  if (!review) {
+    return { ...detail, action: 'review', actor: '审核', file: path.relative(root, draft) };
+  }
+  return { ...detail, action: 'apply', actor: '编排器', review: path.relative(root, review) };
 }
 
 /** 读审校单，推进状态。返回 {state, result}。 */
