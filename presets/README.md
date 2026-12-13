@@ -16,6 +16,17 @@ plugin_manager(action="install_bundle", target="G:\\NovelWriting\\presets")
 plugin_manager(action="remove_bundle", target="@local/dsh-novel-presets")
 ```
 
+## 改完预设怎么生效
+
+修改 `cordis.patch.yml` 后，`install_bundle` 会因为“已安装”而拒绝重读。按顺序执行：
+
+```text
+plugin_manager(action="remove_bundle", target="@local/dsh-novel-presets")
+plugin_manager(action="install_bundle", target="G:\\NovelWriting\\presets")
+```
+
+已存在的会话保持旧版本，只有新建会话才会用新声明。
+
 ## 设计边界（重要）
 
 - **工具层不能按目录授权**：四个档案都启用了文件写工具，因为写作要写 chapters、审核要写 reviews。目录权限靠三样东西：`AGENTS.md` 的契约、审核的独立性、以及人工 gate。不要误以为选了「审核」档案就物理上改不了正文。
@@ -26,7 +37,8 @@ plugin_manager(action="remove_bundle", target="@local/dsh-novel-presets")
 ## 已验证 / 未验证
 
 - 声明格式按 `@deepseek-ai/dsh-agent-preset` 的 bundle patch 写法（参考 `dsh-web-app` 的 `minimal.patch.yml`）。
-- **尚未在本机安装验证**。安装后需检查：四个预设是否出现在列表、能否新建会话、`tool-fs` / `tool-fs-search` / `tool-web` / compaction 是否正常激活。
+- 2026-12-13 已在 `desktop` profile 安装：`@local/dsh-novel-presets` 写入 profile 的 bundles 列表，四条 `preset-novel-*` 均出现在 Host Config 目录（schema 解析通过）。
+- **仍需验证**：新建一个会话，在档案列表里实际选择「写作」跑一次读写；确认 `tool-fs` / `tool-fs-search` / `tool-web` / compaction 在该会话内激活。
 
 ## 后续
 

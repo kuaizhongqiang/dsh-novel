@@ -38,6 +38,12 @@
 
                 完成标准：提案含一句话卖点、目标读者、竞品差异、开篇三章设计、风险与止损线。
                 失败时：把不确定项列出来交给人，不要用套话填空。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
@@ -91,6 +97,12 @@
 
                 完成标准：下一章章纲就绪，且与 timeline.md、threads.md 无冲突。
                 失败时：指出缺哪项信息，停下等人，不要临场编设定。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
@@ -142,6 +154,12 @@
 
                 完成标准：满足 AGENTS.md 第 4 节的单章 DoD，文件落盘。
                 失败时：说明卡在哪（缺章纲信息/设定冲突/字数与内容不可兼得），不要把问题留给读者。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
@@ -198,6 +216,12 @@
                 - 宁可打回，不放水。
 
                 失败时：如果正文缺失或章纲缺失，直接指出缺什么，不要凭猜测评分。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
