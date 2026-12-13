@@ -77,6 +77,78 @@ export function reviewFile(root, slug, chapter) {
   return existsSync(file) ? file : null;
 }
 
+/** canon 骨架：canon/agent/ 下至少一个结构性文件，说明世界与人物已成形。 */
+export function canonSkeleton(root, slug) {
+  const dir = path.join(bookDir(root, slug), 'canon', 'agent');
+  if (!existsSync(dir)) return false;
+  return ['world.yml', 'characters.yml'].some((f) => existsSync(path.join(dir, f)));
+}
+
+/** 已拆出来的章纲（不含模板与 README）。 */
+export function chapterOutlines(root, slug) {
+  const dir = path.join(bookDir(root, slug), 'outline', 'chapters');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => /^\d{4}\.md$/.test(f))
+    .sort();
+}
+
+export function volumeOutlines(root, slug) {
+  const dir = path.join(bookDir(root, slug), 'outline');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => /^volume-\d+\.md$/.test(f))
+    .sort();
+}
+
+/**
+ * 推导 phase：只看磁盘与配置，不看 state.phase（done 除外）。
+ * 这样删掉 state.json 也能重建进度（根 AGENTS.md §2「状态可重建」）。
+ *
+ * 优先级：done（终态）> paused（运行预算用完）> drafting > outlining > ideation。
+ */
+export function derivePhase(root, slug, options = {}) {
+  const state = options.state ?? readState(root, slug);
+  const cfg = options.cfg ?? loadConfig(root, slug);
+  const target = cfg.book?.targetChapters ?? 0;
+  const max = cfg.run?.maxChapters ?? 100;
+
+  if (target > 0 && state.chapter > target) {
+    return { phase: 'done', why: `已写完 targetChapters=${target}（chapter=${state.chapter}）` };
+  }
+  // done 是终态：targetChapters=0 的书靠人工置 done，不能被自动推导回退
+  if (state.phase === 'done' && !options.ignoreSticky) {
+    return { phase: 'done', why: 'state.json 标记 done（终态，需人工改回）' };
+  }
+  if (state.chapter > max) {
+    return { phase: 'paused', why: `到 run.maxChapters=${max} 的本次运行上限` };
+  }
+
+  const outlines = chapterOutlines(root, slug);
+  if (outlines.length > 0) {
+    return { phase: 'drafting', why: `已有 ${outlines.length} 份章纲` };
+  }
+  if (volumeOutlines(root, slug).length > 0 || existsSync(path.join(bookDir(root, slug), 'outline', 'book.md'))) {
+    return { phase: 'outlining', why: '已有全书主线/卷纲，待拆章纲' };
+  }
+  if (canonSkeleton(root, slug)) {
+    return { phase: 'outlining', why: 'canon 骨架已就绪，待大纲' };
+  }
+  return { phase: 'ideation', why: '还没有 canon 骨架' };
+}
+
+/** 把推导出的 phase 写回 state.json。force=true 时连 done 终态也重算。 */
+export function syncPhase(root, slug, options = {}) {
+  const state = readState(root, slug);
+  const derived = derivePhase(root, slug, { state, ignoreSticky: options.force });
+  const before = state.phase;
+  if (before !== derived.phase) {
+    state.phase = derived.phase;
+    writeState(root, slug, state);
+  }
+  return { before, after: derived.phase, changed: before !== derived.phase, why: derived.why };
+}
+
 export function archiveReview(root, slug, chapter, tag) {
   const file = reviewFile(root, slug, chapter);
   if (!file) return null;
@@ -99,7 +171,13 @@ export function computeNext(root, slug, options = {}) {
   const state = readState(root, slug);
   const cfg = loadConfig(root, slug);
   const chapter = state.chapter;
-  const detail = { book: slug, chapter, status: state.chapterStatus, phase: state.phase };
+  const derived = derivePhase(root, slug, { state, cfg });
+  const detail = { book: slug, chapter, status: state.chapterStatus, phase: derived.phase };
+
+  // 全书写完（或人工收尾）后不再催下一章
+  if (derived.phase === 'done') {
+    return { ...detail, action: 'stop', reason: `全书已完成：${derived.why}`, code: 0 };
+  }
 
   if (state.chapterStatus === 'escalated') {
     return { ...detail, action: 'stop', reason: '本作品已 escalated，等人处理', code: 2 };
@@ -117,7 +195,7 @@ export function computeNext(root, slug, options = {}) {
   }
 
   const chapters = cfg.run?.maxChapters ?? 100;
-  if (chapter > chapters) {
+  if (derived.phase === 'paused' || chapter > chapters) {
     return { ...detail, action: 'pause', reason: `已到本次运行章数上限 ${chapters}` };
   }
 
@@ -188,10 +266,12 @@ export function applyReview(root, slug, options = {}) {
     state.quality.last = rv.total;
     state.quality.avg10 = averageRecent(root, slug);
     state.quality.trend = trend(root, slug);
-    if (state.chapter > (cfg.run?.maxChapters ?? 100)) state.phase = 'paused';
   } else {
     state.chapterStatus = 'writing';
   }
+
+  // phase 跟着磁盘走：写完最后一章 → done，超出运行上限 → paused
+  state.phase = derivePhase(root, slug, { state, cfg }).phase;
 
   if (options.dryRun) return { state, result: { pass, escalate, escalateReason, words, wordIssue } };
 
@@ -257,6 +337,8 @@ export function resume(root, slug) {
   archiveReview(root, slug, state.chapter, 'superseded');
   state.chapterStatus = 'writing';
   state.reviseRounds = 0;
+  // 人工解除升级即视为这本书还没收尾，done 也一并重算
+  state.phase = derivePhase(root, slug, { state, ignoreSticky: true }).phase;
   writeState(root, slug, state);
   return state;
 }
@@ -268,6 +350,7 @@ export function markWritten(root, slug) {
     throw new Error(`第 ${state.chapter} 章正文不存在，不能标记为已交付`);
   }
   state.chapterStatus = 'reviewing';
+  state.phase = derivePhase(root, slug, { state }).phase;
   writeState(root, slug, state);
   return state;
 }
@@ -295,7 +378,9 @@ function main() {
   const root = args.root ? path.resolve(args.root) : DEFAULT_ROOT;
   const book = args.book;
   if (!book) {
-    console.error('用法：node .agent/tools/orchestrate.mjs --book <slug> [--apply] [--context-percent 52] [--json]');
+    console.error(
+      '用法：node .agent/tools/orchestrate.mjs --book <slug> [--apply | --written | --resume | --sync [--force]] [--context-percent 52] [--json]',
+    );
     process.exit(1);
   }
 
@@ -308,6 +393,11 @@ function main() {
     if (args.resume) {
       const state = resume(root, book);
       console.log(`已恢复：第 ${state.chapter} 章 · ${state.chapterStatus}`);
+      process.exit(0);
+    }
+    if (args.sync) {
+      const r = syncPhase(root, book, { force: Boolean(args.force) });
+      console.log(r.changed ? `phase：${r.before} → ${r.after}（${r.why}）` : `phase 未变：${r.after}（${r.why}）`);
       process.exit(0);
     }
     if (args.apply) {

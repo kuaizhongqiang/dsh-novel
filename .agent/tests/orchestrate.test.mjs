@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { computeNext, applyReview, markWritten } from '../tools/orchestrate.mjs';
+import { computeNext, applyReview, markWritten, derivePhase, syncPhase, readState } from '../tools/orchestrate.mjs';
 
-const CONFIG_DEFAULTS = `chapter:
+const configDefaults = (maxChapters = 100) => `chapter:
   minWords: 10
   maxWords: 10000
 review:
@@ -13,23 +13,29 @@ review:
   maxRevise: 2
   hardConflict: true
 run:
-  maxChapters: 100
+  maxChapters: ${maxChapters}
   maxContextPercent: 50
 `;
 
 const BODY = '这是一段足够长的正文内容，用于测试编排器流程。';
 
-function makeRoot({ state = {}, chapter, outline, review } = {}) {
+function makeRoot({ state = {}, chapter, outline, review, canon, targetChapters, maxChapters } = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'dsh-novel-'));
   mkdirSync(path.join(root, 'config', 'platforms'), { recursive: true });
-  writeFileSync(path.join(root, 'config', 'defaults.yml'), CONFIG_DEFAULTS);
+  writeFileSync(path.join(root, 'config', 'defaults.yml'), configDefaults(maxChapters));
   writeFileSync(path.join(root, 'config', 'platforms', 'generic.yml'), 'name: generic\n');
 
   const dir = path.join(root, 'works', 'demo');
   mkdirSync(path.join(dir, 'outline', 'chapters'), { recursive: true });
   mkdirSync(path.join(dir, 'chapters'), { recursive: true });
   mkdirSync(path.join(dir, 'reviews'), { recursive: true });
-  writeFileSync(path.join(dir, 'book.yml'), 'book:\n  slug: demo\n  title: 演示\n  platform: generic\n');
+  mkdirSync(path.join(dir, 'canon', 'agent'), { recursive: true });
+  writeFileSync(
+    path.join(dir, 'book.yml'),
+    `book:\n  slug: demo\n  title: 演示\n  platform: generic\n` +
+      (targetChapters != null ? `  targetChapters: ${targetChapters}\n` : ''),
+  );
+  if (canon) writeFileSync(path.join(dir, 'canon', 'agent', canon), 'world: 演示\n');
   writeFileSync(
     path.join(dir, 'state.json'),
     JSON.stringify(
@@ -163,5 +169,90 @@ test('字数按汉字计，标点不计', () => {
   writeFileSync(path.join(root, 'works', 'demo', 'chapters', '0001-开头.md'), BODY + '，'.repeat(500));
   const { result } = applyReview(root, 'demo');
   assert.equal(result.wordIssue, false);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// ---------- phase 迁移（#36） ----------
+
+test('没有 canon 骨架时 phase 推导为 ideation', () => {
+  const root = makeRoot({ state: { phase: 'drafting' } });
+  assert.equal(derivePhase(root, 'demo').phase, 'ideation');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('canon 骨架就绪后推导为 outlining', () => {
+  const root = makeRoot({ canon: 'world.yml' });
+  assert.equal(derivePhase(root, 'demo').phase, 'outlining');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('有章纲后推导为 drafting', () => {
+  const root = makeRoot({ canon: 'world.yml', outline: '章纲' });
+  assert.equal(derivePhase(root, 'demo').phase, 'drafting');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('写完 targetChapters 后转 done，下一步 stop 不再催稿', () => {
+  const root = makeRoot({
+    outline: '章纲',
+    chapter: BODY,
+    review: passReview(),
+    state: { chapterStatus: 'reviewing' },
+    targetChapters: 1,
+  });
+  const { state } = applyReview(root, 'demo');
+  assert.equal(state.chapter, 2);
+  assert.equal(state.phase, 'done');
+  const next = computeNext(root, 'demo');
+  assert.equal(next.action, 'stop');
+  assert.equal(next.reason.includes('targetChapters=1'), true);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('done 是终态：缺章纲也不会被推回 outline', () => {
+  const root = makeRoot({ state: { phase: 'done' } });
+  assert.equal(derivePhase(root, 'demo').phase, 'done');
+  assert.equal(computeNext(root, 'demo').action, 'stop');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('超过 run.maxChapters 推导为 paused 并暂停', () => {
+  const root = makeRoot({ maxChapters: 1, state: { chapter: 2 } });
+  assert.equal(derivePhase(root, 'demo').phase, 'paused');
+  assert.equal(computeNext(root, 'demo').action, 'pause');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('apply 通过后同步 phase（ideation → outlining）', () => {
+  const root = makeRoot({
+    canon: 'world.yml',
+    chapter: BODY,
+    review: passReview(),
+    state: { chapterStatus: 'reviewing', phase: 'ideation' },
+  });
+  const { state } = applyReview(root, 'demo');
+  assert.equal(state.phase, 'outlining');
+  // 大纲补上第 2 章章纲后，sync 把 phase 推到 drafting
+  writeFileSync(path.join(root, 'works', 'demo', 'outline', 'chapters', '0002.md'), '章纲');
+  assert.equal(syncPhase(root, 'demo').after, 'drafting');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('--sync 把推导结果写回 state.json', () => {
+  const root = makeRoot({ canon: 'world.yml', outline: '章纲', state: { phase: 'ideation' } });
+  const r = syncPhase(root, 'demo');
+  assert.equal(r.before, 'ideation');
+  assert.equal(r.after, 'drafting');
+  assert.equal(r.changed, true);
+  assert.equal(readState(root, 'demo').phase, 'drafting');
+  const again = syncPhase(root, 'demo');
+  assert.equal(again.changed, false);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('sync --force 可把 done 重算回 drafting', () => {
+  const root = makeRoot({ canon: 'world.yml', outline: '章纲', state: { phase: 'done' } });
+  assert.equal(syncPhase(root, 'demo').after, 'done');
+  assert.equal(syncPhase(root, 'demo', { force: true }).after, 'drafting');
   rmSync(root, { recursive: true, force: true });
 });
