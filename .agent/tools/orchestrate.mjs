@@ -88,7 +88,10 @@ export function archiveReview(root, slug, chapter, tag) {
 }
 
 function wordCount(file) {
-  return readFileSync(file, 'utf8').replace(/\s/g, '').length;
+  // 字数按汉字计（与 book.yml / 审核口径一致），标点与空白不计
+  const text = readFileSync(file, 'utf8');
+  const han = text.match(/[\u4e00-\u9fff]/g);
+  return han ? han.length : 0;
 }
 
 /** 只读计算：下一步该谁做什么。 */
