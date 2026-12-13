@@ -116,3 +116,9 @@ fix(<book>): 第 12 章 修正人物年龄冲突
 - 四档案以 DSH agent preset 形式落地，放 `presets/`；预设只声明工具面与人格，不重复本文件规则。
 - 长循环用 goal 推进，每轮结束把进度写回 `state.json`，不依赖会话上下文。
 - 上下文将满时用 handoff 交接，交接文档必须包含：当前书、当前章、未决审校项、下一步。
+
+## 9. 模块级说明
+
+每个大目录都有自己的 `AGENTS.md`：`docs/`、`presets/`、`reader/`、`templates/`、`config/`、`schemas/`、`.agent/`、`works/`、`.github/`。进入子目录先读它。
+
+模块规则只做补充，不得与根规则冲突；冲突时以本文件为准。
