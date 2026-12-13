@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const { useEffect, useMemo, useState } = React;
 
-    const API = '/api/novel';
+    const API = '/api/novel/v1';
     const PANEL_KEY = 'novel';
 
     const T = {

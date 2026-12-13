@@ -20,13 +20,13 @@
 - **正文**：点章号读全文，标题下带审校摘要（总分、冲突数与 mustFix 条数）。
 - **提案箱**：`canon/proposals/` 的提案按状态排序，待审批的一条可以直接「批准 / 驳回」——这是唯一从面板写盘的动作，只改提案 YAML 头的 `status:` 一行。
 
-数据入口是 Host 侧注册的只读前缀路由 `/api/novel/`（`auth: required`）：
+数据入口是 Host 侧注册的只读前缀路由 `/api/novel/v1/`（`auth: required`）：
 
 | 路由 | 返回 |
 |---|---|
-| `GET /api/novel/library` | 书架 + 目录 + 提案箱（不含正文全文） |
-| `GET /api/novel/chapter?book=&n=` | 一章正文与审校摘要 |
-| `POST /api/novel/proposal` | `{book, id, status}`：改提案状态 |
+| `GET /api/novel/v1/library` | 书架 + 目录 + 提案箱（不含正文全文） |
+| `GET /api/novel/v1/chapter?book=&n=` | 一章正文与审校摘要 |
+| `POST /api/novel/v1/proposal` | `{book, id, status}`：改提案状态 |
 
 面板与阅读器共用这一条入口；embedding / 检索不在面板里做，`novel_search` 负责。
 

@@ -165,18 +165,18 @@ test('dispose 会注销全部工具', () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-// --- 面板数据入口（/api/novel/）---
+// --- 面板数据入口（/api/novel/v1/）---
 
 function api(routes, path, init) {
-  const route = routes.get('/api/novel/');
-  assert.ok(route, '没有注册 /api/novel/ 前缀路由');
+  const route = routes.get('/api/novel/v1/');
+  assert.ok(route, '没有注册 /api/novel/v1/ 前缀路由');
   return route.resource(new Request(`http://local${path}`, init));
 }
 
 test('注册只读面板入口：前缀路由 + 需要登录', () => {
   const root = makeBook();
   const { routes, dispose } = mount(root);
-  const route = routes.get('/api/novel/');
+  const route = routes.get('/api/novel/v1/');
   assert.equal(route.kind, 'prefix');
   assert.equal(route.auth, 'required');
   dispose();
@@ -197,7 +197,7 @@ test('清理挂在 ctx.effect 上：HMR 重载不会漏掉路由（否则第二�
 test('/library 给书架：带提案箱、不带正文全文', async () => {
   const root = makeBook();
   const { routes } = mount(root);
-  const res = await api(routes, '/api/novel/library');
+  const res = await api(routes, '/api/novel/v1/library');
   assert.equal(res.status, 200);
   const data = await res.json();
   assert.equal(data.books.length, 1);
@@ -215,7 +215,7 @@ test('/library 给书架：带提案箱、不带正文全文', async () => {
 test('/chapter 取一章正文与审校摘要', async () => {
   const root = makeBook();
   const { routes } = mount(root);
-  const res = await api(routes, '/api/novel/chapter?book=demo&n=1');
+  const res = await api(routes, '/api/novel/v1/chapter?book=demo&n=1');
   assert.equal(res.status, 200);
   const data = await res.json();
   assert.equal(data.title, '回声');
@@ -228,12 +228,12 @@ test('/chapter 取一章正文与审校摘要', async () => {
 test('/chapter 缺章或参数非法时明确报错', async () => {
   const root = makeBook();
   const { routes } = mount(root);
-  const missing = await api(routes, '/api/novel/chapter?book=demo&n=9');
+  const missing = await api(routes, '/api/novel/v1/chapter?book=demo&n=9');
   assert.equal(missing.status, 404);
   assert.match((await missing.json()).error, /没有第 9 章/);
-  const bad = await api(routes, '/api/novel/chapter?book=demo');
+  const bad = await api(routes, '/api/novel/v1/chapter?book=demo');
   assert.equal(bad.status, 400);
-  const unknown = await api(routes, '/api/novel/nope');
+  const unknown = await api(routes, '/api/novel/v1/nope');
   assert.equal(unknown.status, 404);
   rmSync(root, { recursive: true, force: true });
 });
@@ -241,7 +241,7 @@ test('/chapter 缺章或参数非法时明确报错', async () => {
 test('/proposal 只改 front matter 的 status，其余字节原样', async () => {
   const root = makeBook();
   const { routes } = mount(root);
-  const res = await api(routes, '/api/novel/proposal', {
+  const res = await api(routes, '/api/novel/v1/proposal', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ book: 'demo', id: 'P-20260101-01', status: 'approved' }),
@@ -255,7 +255,7 @@ test('/proposal 只改 front matter 的 status，其余字节原样', async () =
   assert.match(raw, /^status: approved$/m);
   assert.match(raw, /## 改什么\n\n改一条规则。/);
 
-  const bad = await api(routes, '/api/novel/proposal', {
+  const bad = await api(routes, '/api/novel/v1/proposal', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ book: 'demo', id: 'P-20260101-01', status: '乱写' }),

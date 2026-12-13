@@ -17,7 +17,8 @@ export const inject = ['tools'];
 
 // 面板（Client 半）读数据的只读 HTTP 入口。前缀路由，落在 webServer 上；
 // 面板与阅读器都走这一条，避免两套数据整形（ADR-0019）。
-const API_PREFIX = '/api/novel/';
+// 带 v1：面板与未来的阅读器按同一形状取数，整形变了再加 v2，不悄悄改语义。
+const API_PREFIX = '/api/novel/v1/';
 
 const pad = (n) => String(n).padStart(4, '0');
 const text = (value) => [{ type: 'text', text: String(value) }];
