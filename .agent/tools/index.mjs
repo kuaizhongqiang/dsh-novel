@@ -153,7 +153,9 @@ export function collectChunks(root, slug, options = {}) {
     for (const file of walk(path.join(dir, area)).sort()) {
       const relPath = path.relative(root, file).split(path.sep).join('/');
       const m = pageChapter(path.basename(file));
-      const text = readFileSync(file, 'utf8');
+      const raw = readFileSync(file, 'utf8');
+      // YAML 设定文件剥掉 meta 表头；Markdown 原样切
+      const text = /\.ya?ml$/i.test(file) ? stripYamlHeader(raw) : raw;
       const pieces = chunkText(text, options);
       pieces.forEach((piece, k) => {
         chunks.push({
@@ -176,6 +178,29 @@ export function collectChunks(root, slug, options = {}) {
 function pageChapter(name) {
   const m = /^(\d{4})-.+\.md$/.exec(name);
   return m ? Number(m[1]) : null;
+}
+
+/**
+ * canon 的 YAML 以 meta / version / updated 开头。这些是账本信息，切进第一块会占满召回窗口，
+ * 把真正的设定挤到后面，所以切块前先剥掉表头。
+ */
+export function stripYamlHeader(text) {
+  const lines = text.split(/\r?\n/);
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const top = /^([A-Za-z_][\w-]*)\s*:/.exec(line);
+    if (top && ['meta', 'version', 'updated', 'created'].includes(top[1])) {
+      i += 1;
+      continue;
+    }
+    if (line.trim() === '' || /^\s+\S/.test(line)) {
+      i += 1;
+      continue;
+    }
+    break;
+  }
+  return lines.slice(i).join('\n');
 }
 
 /**
