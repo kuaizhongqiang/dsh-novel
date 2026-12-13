@@ -1,0 +1,22 @@
+# 番茄（免费流量）
+name: 番茄
+notes: 免费阅读，前三章留存最关键；节奏快、冲突密、单章信息量高，避免大段铺垫。
+
+chapter:
+  minWords: 1800
+  maxWords: 2600
+
+schedule:
+  chaptersPerDay: 3
+
+review:
+  threshold: 7.5
+  weights:
+    continuity: 0.20
+    character: 0.15
+    pacing: 0.30
+    payoff: 0.25
+    prose: 0.10
+
+style:
+  dialogueDensity: high

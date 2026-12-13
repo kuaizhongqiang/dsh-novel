@@ -1,0 +1,22 @@
+# 七猫
+name: 七猫
+notes: 免费阅读为主，偏爱强情绪与家庭/都市题材；章末钩子要狠，前 10 章必须给到第一个大爽点。
+
+chapter:
+  minWords: 2000
+  maxWords: 3000
+
+schedule:
+  chaptersPerDay: 2
+
+review:
+  threshold: 7.5
+  weights:
+    continuity: 0.25
+    character: 0.20
+    pacing: 0.20
+    payoff: 0.25
+    prose: 0.10
+
+style:
+  dialogueDensity: high

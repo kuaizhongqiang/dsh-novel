@@ -20,6 +20,9 @@ Thumbs.db
 .env.*
 *.local.md
 
+# 作品数据不入 public 仓库（Q6 结论）
+works/*/
+
 # 阅读器本地索引（可重建）
 reader/.cache/
 reader/library.local.json

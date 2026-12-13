@@ -1,0 +1,15 @@
+{
+  "book": "{{slug}}",
+  "title": "{{title}}",
+  "phase": "ideation",
+  "volume": 1,
+  "chapter": 1,
+  "chapterStatus": "outlined",
+  "reviseRounds": 0,
+  "quality": {
+    "last": null,
+    "avg10": null,
+    "trend": "flat"
+  },
+  "updatedAt": null
+}

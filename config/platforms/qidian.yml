@@ -1,0 +1,22 @@
+# 起点（男频付费）
+name: 起点
+notes: 付费阅读，重视爽点兑现与章末钩子；开篇三章决定追读，避免慢热。
+
+chapter:
+  minWords: 2000
+  maxWords: 3000
+
+schedule:
+  chaptersPerDay: 2
+
+review:
+  threshold: 7.8
+  weights:
+    continuity: 0.25
+    character: 0.15
+    pacing: 0.20
+    payoff: 0.30
+    prose: 0.10
+
+style:
+  dialogueDensity: medium

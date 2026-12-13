@@ -1,0 +1,52 @@
+# 全局默认规则
+#
+# 生效顺序（后者覆盖前者）：
+#   config/defaults.yml  →  config/platforms/<platform>.yml  →  works/<book>/book.yml
+#
+# 这里只放“默认值”。任何一项都可以在 book.yml 里按书覆盖，不要在代码或提示词里写死。
+
+chapter:
+  minWords: 2200
+  maxWords: 3200
+  pov: third-limited      # third-limited | first | omniscient
+  tense: past
+  hook: required          # required | optional
+  scenesMin: 2
+  scenesMax: 5
+
+review:
+  threshold: 7.5
+  maxRevise: 2            # 同一章最多改几轮，超过则升级给人
+  hardConflict: true      # conflicts 非空即不通过（一致性是硬门槛）
+  weights:
+    continuity: 0.30
+    character: 0.20
+    pacing: 0.20
+    payoff: 0.20
+    prose: 0.10
+
+gate:
+  humanReview: volume     # chapter | volume | none；none = 直接 passby
+  onError: escalate       # escalate | pause | skip
+  onQualityDrop: escalate
+
+schedule:
+  chaptersPerDay: 2
+  updateWindow: "evening"
+
+style:
+  bannedPhrases:          # 见到就提示，不一定打回
+    - 仿佛
+    - 似乎
+    - 不禁
+    - 一丝
+    - 一抹
+    - 嘴角勾起
+    - 眼中闪过
+    - 他知道
+  povSwitchMarker: "***"
+  dialogueDensity: medium  # low | medium | high
+
+canon:
+  lockDuringDrafting: true # 写作期间 canon 冻结，只能提“待确认”
+  changelogRequired: true

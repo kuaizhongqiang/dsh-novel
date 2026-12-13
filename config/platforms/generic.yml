@@ -1,0 +1,16 @@
+# 通用平台规则（没有特定平台约束时用这个）
+name: 通用
+notes: 不绑定任何平台的签约与分成规则，按可读性与连贯性优先。
+
+chapter:
+  minWords: 2200
+  maxWords: 3200
+
+schedule:
+  chaptersPerDay: 2
+
+review:
+  threshold: 7.5
+
+style:
+  dialogueDensity: medium

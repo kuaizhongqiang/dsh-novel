@@ -1,0 +1,29 @@
+# 作品配置（规则，不是进度）
+#
+# 只写与默认不同的项。生效值 = defaults.yml ← platforms/<platform>.yml ← 本文件。
+# 进度在 state.json，别写在这里。
+
+book:
+  slug: "{{slug}}"
+  title: "{{title}}"
+  author: ""
+  platform: generic          # generic | qidian | fanqie | qimao | 自定义（放 config/platforms/）
+  genre: ""                  # 题材，如 都市异闻 / 玄幻
+  audience: ""               # 男频 | 女频 | 通用
+  logline: ""                # 一句话卖点
+  targetChapters: 0          # 0 = 未定
+
+# 覆盖项示例（按需取消注释）
+# chapter:
+#   minWords: 2600
+#   maxWords: 3400
+#   pov: third-limited
+# review:
+#   threshold: 8.0
+#   maxRevise: 2
+# gate:
+#   humanReview: chapter     # chapter | volume | none
+#   onError: pause
+# style:
+#   bannedPhrases: []
+#   dialogueDensity: high
