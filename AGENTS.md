@@ -49,8 +49,13 @@
 一章一个循环：
 
 ```
-读 state → 取下一章章纲 → 写作（≤2 轮改稿）→ 审核 → 通过则推进 / 不通过则带修改单回写作
+读 state → 取章纲 → 写作 → 审核
+                         ├─ pass  → 推进（chapter++）
+                         ├─ fail  → 带 mustFix 回写作（≤ review.maxRevise 轮）
+                         └─ 超限 / 严重冲突 / 上下文告急 → escalated，停下等人
 ```
+
+默认**只在 `escalated` 时停**。审核内部可以自己循环，人不必每章都在。一次运行的预算是 `run.maxChapters`（默认 100 章）或 `run.maxTokens`（默认 50 万，待压测），先到者停。
 
 **单章完成的判定（Definition of Done）**：
 
@@ -62,7 +67,7 @@
 
 **打回规则**：同一章最多改 `review.maxRevise` 轮（默认 2）；仍不通过则升级给人，不得静默降低标准或跳过审核。
 
-**人工闸门**：`gate.humanReview` 可取 `chapter`（每章停）、`volume`（每卷停，默认）、`none`（直接通过，只保留异常升级）。改闸门只改 `book.yml`，不改流程。
+**人工闸门**：`gate.humanReview` 可取 `chapter`（每章停）、`volume`（每卷停）、`none`（只保留异常升级，v0 默认）。改闸门只改 `book.yml`，不改流程。卡住或写偏时**终止本轮**、保留现场，不要硬写下去。
 
 ## 5. 写作规范（网文）
 
@@ -78,6 +83,7 @@
 
 - 策划、设计、决策一律进 `docs/`；不散落在 issue、聊天记录或代码注释里。
 - 重要取舍写 ADR（`docs/05-决策记录.md`），格式：背景 / 决策 / 后果。
+- **所有提交必须走 PR**：`main` 受保护，禁止直接推送；一个 PR 只做一件事，合入用 squash 或 merge，不 force push。
 - 提交信息：
 
 ```
