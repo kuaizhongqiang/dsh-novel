@@ -64,6 +64,7 @@ function mount(root) {
   const registered = new Map();
   const routes = new Map();
   const effects = [];
+  const commands = new Map();
   const ctx = {
     effect(execute) {
       const dispose = execute();
@@ -77,6 +78,14 @@ function mount(root) {
       },
     },
     get(name) {
+      if (name === 'commands') {
+        return {
+          register(definition) {
+            commands.set(definition.name, definition);
+            return () => commands.delete(definition.name);
+          },
+        };
+      }
       if (name !== 'webServer') return undefined;
       return {
         register(route) {
@@ -87,7 +96,7 @@ function mount(root) {
     },
   };
   const dispose = apply(ctx, { root });
-  return { registered, routes, effects, dispose };
+  return { registered, routes, effects, commands, dispose };
 }
 
 test('注册四个工具，名字与顺序固定', () => {
@@ -174,7 +183,7 @@ function api(routes, path, init) {
   return route.resource(request);
 }
 
-test('注册四条精确只读路由，都要登录', () => {
+test('注册四条精确只读路由（匿名 + 插件自校验本机来源）', () => {
   const root = makeBook();
   const { routes, dispose } = mount(root);
   assert.deepEqual(
@@ -287,5 +296,83 @@ test('/proposal 只改 front matter 的 status，其余字节原样', async () =
   });
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).ok, false);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// --- /novel 命令族 ---
+
+function run(commands, rawInput) {
+  const command = commands.get('novel');
+  assert.ok(command, '没有注册 /novel 命令');
+  return command.handler({ rawInput, agent: { id: 's1' }, attachments: [], signal: new AbortController().signal });
+}
+
+test('/novel 注册为一条人类命令，带用法提示', () => {
+  const root = makeBook();
+  const { commands, dispose } = mount(root);
+  const command = commands.get('novel');
+  assert.equal(command.name, 'novel');
+  assert.ok(command.description.length > 10);
+  assert.match(command.input.hint, /status/);
+  assert.match(command.input.hint, /apply/);
+  dispose();
+  assert.equal(commands.size, 0);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/novel status 列出作品与进度', async () => {
+  const root = makeBook();
+  const { commands } = mount(root);
+  const out = await run(commands, 'status');
+  assert.equal(out.kind, 'success');
+  assert.match(out.text, /\[demo\]/);
+  assert.match(out.text, /phase drafting/);
+  assert.match(out.text, /待审批提案 1/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/novel next 复用编排器，缺 book 时只有一本书就自动选它', async () => {
+  const root = makeBook();
+  const { commands } = mount(root);
+  const out = await run(commands, 'next');
+  assert.equal(out.kind, 'success');
+  assert.match(out.text, /编排器/);
+  assert.match(out.text, /demo/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/novel read 读一章并带审校摘要', async () => {
+  const root = makeBook();
+  const { commands } = mount(root);
+  const out = await run(commands, 'read demo 1 200');
+  assert.equal(out.kind, 'success');
+  assert.match(out.text, /第 1 章/);
+  assert.match(out.text, /已截断/);
+  assert.match(out.text, /审校单：通过/);
+  const bad = await run(commands, 'read demo x');
+  assert.equal(bad.kind, 'error');
+  assert.match(bad.text, /正整数/);
+  const noArg = await run(commands, 'read');
+  assert.equal(noArg.kind, 'error');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/novel apply --dry 只试算，不推进 state', async () => {
+  const root = makeBook();
+  const { commands } = mount(root);
+  const out = await run(commands, 'apply demo --dry');
+  assert.equal(out.kind, 'success');
+  assert.match(out.text, /dryRun/);
+  const state = JSON.parse((await import('node:fs')).readFileSync(path.join(root, 'works', 'demo', 'state.json'), 'utf8'));
+  assert.equal(state.chapter, 1);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/novel 未知子命令给出用法，不抛错', async () => {
+  const root = makeBook();
+  const { commands } = mount(root);
+  const out = await run(commands, 'publish');
+  assert.equal(out.kind, 'error');
+  assert.match(out.text, /用法/);
   rmSync(root, { recursive: true, force: true });
 });

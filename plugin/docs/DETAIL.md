@@ -30,6 +30,19 @@
 
 面板与阅读器共用这一条入口；embedding / 检索不在面板里做，`novel_search` 负责。
 
+## `/novel` 命令
+
+输入框里打 `/novel` 就有用法提示（会出现在命令触发列表里）：
+
+```
+/novel status                       每本书的 phase、当前章、待审批提案
+/novel next [book]                  下一步该谁做（书只有一本时可省）
+/novel read <book> [章] [字数上限]   读一章 + 审校摘要
+/novel apply <book> [--dry]         应用审校单；--dry 只试算
+```
+
+命令和四个工具调的是**同一批函数**（`nextText` / `readText` / `applyText` / `statusText`），所以两边不会给出不一样的结果；命令只是省掉「先让模型调工具」这一步。
+
 ## 安装
 
 1. 插件需要能读到你的作品仓库（`works/<book>/` 与 `.agent/tools/`）。默认用**插件所在的仓库根**（`plugin/` 的上一级）；作品放在别处时在插件配置里写 `root`。
