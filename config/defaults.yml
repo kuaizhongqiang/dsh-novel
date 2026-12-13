@@ -26,9 +26,13 @@ review:
     prose: 0.10
 
 gate:
-  humanReview: volume     # chapter | volume | none；none = 直接 passby
+  humanReview: none       # chapter | volume | none；none = 只在 escalated 时停（v0 默认）
   onError: escalate       # escalate | pause | skip
   onQualityDrop: escalate
+
+run:
+  maxChapters: 100        # 一次运行最多推进多少章
+  maxTokens: 500000       # 上下文预算，到顶就停（阈值待压测）
 
 schedule:
   chaptersPerDay: 2
