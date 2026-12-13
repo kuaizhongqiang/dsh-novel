@@ -53,3 +53,11 @@ works/         作品实例，一部作品一个目录
 1. 读 [AGENTS.md](AGENTS.md)，了解文件契约与写作规范。
 2. 读 [docs/00-愿景与边界.md](docs/00-愿景与边界.md)，确认模式边界。
 3. 在 [docs/06-待定问题.md](docs/06-待定问题.md) 里认领/回答待定项——策划靠这张表推进。
+
+## 许可
+
+代码与文档以 [MIT](LICENSE) 授权。作品正文的版权与发布方式另议（见 [Q6](docs/06-待定问题.md)）。
+
+---
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
