@@ -58,13 +58,14 @@ window.__ModuleLoader__.load({
     };
 
     async function api(path, init) {
-      const res = await fetch(`${API}${path}`, {
+      const url = `${API}${path}`;
+      const res = await fetch(url, {
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         ...init,
       });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error ?? `${res.status} ${res.statusText}`);
+      if (!res.ok) throw new Error(`${url} → ${body?.error ?? `${res.status} ${res.statusText}`}`);
       return body;
     }
 
