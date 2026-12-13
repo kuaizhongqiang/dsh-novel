@@ -156,3 +156,12 @@ test('上下文到 50% 时暂停', () => {
   assert.equal(computeNext(root, 'demo', { contextPercent: 51 }).action, 'pause');
   rmSync(root, { recursive: true, force: true });
 });
+
+test('字数按汉字计，标点不计', () => {
+  const root = makeRoot({ chapter: BODY, review: passReview(), state: { chapterStatus: 'reviewing' } });
+  // 追加大量标点：汉字数不变，仍应通过
+  writeFileSync(path.join(root, 'works', 'demo', 'chapters', '0001-开头.md'), BODY + '，'.repeat(500));
+  const { result } = applyReview(root, 'demo');
+  assert.equal(result.wordIssue, false);
+  rmSync(root, { recursive: true, force: true });
+});
