@@ -1,0 +1,23 @@
+# 文风档案：写作与审核都读它。
+# 这是“规则”，不是正文；样例在 style/samples.md。
+tags: [冷硬, 都市异闻, 短句, 克制]
+pov: third-limited        # third-limited | first | omniscient
+tense: past
+dialogueDensity: medium   # low | medium | high
+sentenceLength: short     # short | medium | long
+description: 短句为主，少形容词；情绪靠动作、停顿和物写出来，不直接说破。
+
+samples: style/samples.md
+
+# 见到就提示（不必然打回）
+watchwords:
+  - 仿佛
+  - 似乎
+  - 不禁
+  - 一丝
+  - 一抹
+  - 嘴角勾起
+  - 眼中闪过
+
+# 视角切换的分隔符
+povSwitchMarker: "***"

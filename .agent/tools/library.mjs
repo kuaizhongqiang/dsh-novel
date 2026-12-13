@@ -91,6 +91,7 @@ export function buildLibrary(root = DEFAULT_ROOT) {
     const book = loadYaml(path.join(dir, 'book.yml'));
     const world = loadYaml(path.join(dir, 'canon', 'agent', 'world.yml'));
     const chars = loadYaml(path.join(dir, 'canon', 'agent', 'characters.yml'));
+    const style = loadYaml(path.join(dir, 'style', 'profile.yml'));
     const chapters = [];
     const chaptersDir = path.join(dir, 'chapters');
     if (existsSync(chaptersDir)) {
@@ -133,6 +134,7 @@ export function buildLibrary(root = DEFAULT_ROOT) {
           }))
         : [],
       threads: parseThreads(path.join(dir, 'outline', 'threads.md')),
+      style: { tags: Array.isArray(style?.tags) ? style.tags : [], description: style?.description ?? '' },
     });
   }
 

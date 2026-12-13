@@ -28,3 +28,6 @@ reader/.cache/
 reader/library.local.json
 reader/library.json
 reader/data.js
+
+# 作品检索索引（生成物）
+works/*/index/

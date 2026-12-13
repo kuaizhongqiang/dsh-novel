@@ -80,6 +80,9 @@ if (existsSync(worksDir)) {
     for (const f of ['book.yml', 'state.json']) {
       if (!existsSync(path.join(dir, f))) errors.push(`works/${name}: 缺少 ${f}`);
     }
+    if (!existsSync(path.join(dir, 'style', 'profile.yml'))) {
+      errors.push(`works/${name}: 缺少 style/profile.yml（文风档案）`);
+    }
 
     const stateFile = path.join(dir, 'state.json');
     if (existsSync(stateFile)) {
