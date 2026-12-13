@@ -25,7 +25,8 @@ npm run validate     # 等价于 node .agent/tools/validate.mjs
 npm run new-book -- --slug lingqifusu --title 灵契复苏 --platform generic
 npm run orchestrate -- --book lingqifusu            # 下一步该谁做什么（只读）
 npm run orchestrate -- --book lingqifusu --sync     # 按磁盘重算并写回 phase
-npm run search -- --q "回声" --book lingqifusu      # 词法检索（不依赖服务）
+npm run search -- --q "陈默想要什么" --book lingqifusu   # 三路召回：结构化 / 向量 / 词法
+npm run search -- --q "回声" --book lingqifusu --mode lexical   # 只用词法（不依赖服务）
 npm run index -- --book lingqifusu --build          # 切块索引（需要 embedding 服务）
 ```
 

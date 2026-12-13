@@ -171,3 +171,17 @@ test('hanCount 只数汉字', () => {
   assert.equal(hanCount('陈默，你好！abc123 '), 4);
   assert.equal(hanCount(han + '。'), 1);
 });
+
+test('canon YAML 的 meta 表头不会占住第一块', async () => {
+  const root = makeBook();
+  mkdirSync(path.join(root, 'works', 'demo', 'canon', 'agent'), { recursive: true });
+  writeFileSync(
+    path.join(root, 'works', 'demo', 'canon', 'agent', 'characters.yml'),
+    'meta:\n  updated: "2026-12-13"\n  version: 1\ncharacters:\n  - name: 陈默\n    want: 找回妹妹\n',
+  );
+  const chunks = collectChunks(root, 'demo', { areas: ['canon'] });
+  const first = chunks[0].text;
+  assert.equal(first.includes('meta:'), false, `表头还在：${first}`);
+  assert.match(first, /characters:/);
+  rmSync(root, { recursive: true, force: true });
+});
