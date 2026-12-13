@@ -100,13 +100,24 @@ export function buildLibrary(root = DEFAULT_ROOT) {
         const m = /^(\d{4})-(.+)\.md$/.exec(f);
         if (!m) continue;
         const n = Number(m[1]);
+        const raw = readText(path.join(chaptersDir, f));
+        // 正文首行的「# 第 N 章 标题」拿去当标题，正文里不再重复
+        const lines = raw.split(/\r?\n/);
+        const headIdx = lines.findIndex((l) => l.trim().startsWith('#'));
+        let title = m[2];
+        let content = raw;
+        if (headIdx >= 0) {
+          const hm = /^#+\s*(?:第\s*\d+\s*章[　\s]*)?(.*)$/.exec(lines[headIdx].trim());
+          if (hm && hm[1].trim()) title = hm[1].trim();
+          content = lines.slice(headIdx + 1).join('\n').replace(/^\s*\n/, '');
+        }
         chapters.push({
           n,
-          title: m[2],
+          title,
           status: chapterStatus(dir, n, st),
           score: latestScore(dir, n),
-          words: (readText(path.join(chaptersDir, f)).match(/[\u4e00-\u9fff]/g) || []).length,
-          content: readText(path.join(chaptersDir, f)),
+          words: (raw.match(/[\u4e00-\u9fff]/g) || []).length,
+          content,
         });
       }
     }
