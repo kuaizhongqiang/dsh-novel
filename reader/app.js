@@ -1,16 +1,57 @@
-/* dsh-novel 阅读器（v0 静态版）
- * 数据来自 data.js：window.DSH_NOVEL_LIBRARY
+/* dsh-novel 阅读器
+ * 数据源有两层（#42）：
+ *   1. 从 DSH 面板的同一组 Host 路由按需读：/api/novel/v1/library + /chapter（http(s) 下优先）
+ *   2. 兜底：data.js 的 window.DSH_NOVEL_LIBRARY（file:// 双击打开时只有它）
  * 路由：#/ 书架，#/book/<slug>/<list|chars|threads>，#/read/<slug>/<n>
  */
-(function () {
-  const lib = window.DSH_NOVEL_LIBRARY;
+(async function () {
+  const HOST_API = '/api/novel/v1';
+  let lib = null;
+  let source = 'data.js';
+
+  async function fromHost() {
+    try {
+      const res = await fetch(`${HOST_API}/library`, { credentials: 'same-origin' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data && Array.isArray(data.books) ? data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  if (String(location.protocol).startsWith('http')) {
+    const hosted = await fromHost();
+    if (hosted) {
+      lib = hosted;
+      source = 'host';
+    }
+  }
+  if (!lib && window.DSH_NOVEL_LIBRARY) {
+    lib = window.DSH_NOVEL_LIBRARY;
+    source = 'data.js';
+  }
+
   const app = document.getElementById('app');
   const crumb = document.getElementById('crumb');
 
   if (!lib) {
     app.innerHTML =
-      '<div class="empty">还没有数据。<br />先在仓库根目录运行 <code>npm run library</code>，再刷新本页。</div>';
+      '<div class="empty">还没有数据。<br />先在仓库根目录运行 <code>npm run library</code>，再刷新本页；或从 DSH 面板里打开。</div>';
     return;
+  }
+
+  // Host 只给目录不给正文：点开哪章才取哪章，取过的缓存在内存里。
+  async function chapterContent(book, ch) {
+    if (typeof ch.content === 'string') return ch.content;
+    const res = await fetch(`${HOST_API}/chapter?book=${encodeURIComponent(book.slug)}&n=${ch.n}`, {
+      credentials: 'same-origin',
+    });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    const data = await res.json();
+    ch.content = data.content ?? '';
+    if (data.review) ch.review = data.review;
+    return ch.content;
   }
 
   const esc = (s) =>
@@ -93,7 +134,7 @@
     }
     app.innerHTML = `
       <h1>书架</h1>
-      <div class="meta">生成于 ${esc(new Date(lib.generatedAt).toLocaleString('zh-CN'))}</div>
+      <div class="meta">生成于 ${esc(new Date(lib.generatedAt).toLocaleString('zh-CN'))} · 数据：${source === 'host' ? 'Host 按需读取' : 'data.js（静态兜底）'}</div>
       <div class="shelf">
         ${lib.books
           .map(
@@ -170,7 +211,7 @@
     });
   }
 
-  function renderChapter(slug, n) {
+  async function renderChapter(slug, n) {
     const book = bookBySlug(slug);
     const idx = book ? book.chapters.findIndex((c) => c.n === Number(n)) : -1;
     if (!book || idx < 0) {
@@ -182,10 +223,21 @@
     const next = book.chapters[idx + 1];
     crumb.textContent = `${book.title} · 第 ${ch.n} 章`;
     document.title = `${ch.title} · ${book.title}`;
+    if (typeof ch.content !== 'string') {
+      app.innerHTML = '<div class="empty">正在取正文…</div>';
+      try {
+        await chapterContent(book, ch);
+      } catch (error) {
+        app.innerHTML = `<div class="empty">取不到第 ${ch.n} 章正文：${esc(error.message)}</div>`;
+        return;
+      }
+    }
     app.innerHTML = `
       <article class="chapter">
         <h1>第 ${ch.n} 章　${esc(ch.title)}</h1>
-        <div class="meta">${ch.words} 字 · ${badge(ch)}</div>
+        <div class="meta">${ch.words} 字 · ${badge(ch)}${
+          ch.review ? ` · 审校 ${ch.review.pass ? '通过' : '未过'} ${ch.review.total ?? ''}` : ''
+        }</div>
         ${md(ch.content)}
       </article>
       <div class="nav">
@@ -195,7 +247,7 @@
       </div>`;
   }
 
-  function route() {
+  async function route() {
     const hash = location.hash.replace(/^#/, '') || '/';
     const parts = hash.split('/').filter(Boolean);
     if (parts[0] === 'book' && parts[1]) return renderBook(parts[1], parts[2] || 'list');
@@ -204,7 +256,8 @@
   }
 
   window.addEventListener('hashchange', route);
-  route();
+  // 测试与「页面数据就绪」都靠这个 promise，不要把 route() 变成 fire-and-forget。
+  window.__novelReaderReady = route();
 
   document.addEventListener('keydown', (e) => {
     const hash = location.hash.replace(/^#/, '');
