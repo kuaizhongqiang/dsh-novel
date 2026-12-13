@@ -1,0 +1,11 @@
+# 人物小传：比 characters.yml 长，写来历与转折，供大纲与写作取用。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+bios:
+  - character_id: ""
+    background: ""
+    turning_points: []
+    secrets: []
+    speech_sample: ""     # 一句能体现说话方式的台词

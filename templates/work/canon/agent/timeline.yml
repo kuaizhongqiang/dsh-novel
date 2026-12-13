@@ -1,0 +1,12 @@
+# 正史：已经发生的事。计划中的写进 outline/，不要写在这里。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+story_now: ""            # 当前故事时间
+events:
+  - when: ""             # 书内时间
+    what: ""
+    who: []
+    chapter: 0           # 出处章
+    irreversible: true   # 是否已成定局

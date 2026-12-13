@@ -1,0 +1,13 @@
+# 金手指 / 外挂体系。网文的核心爽点来源，必须写清代价与边界。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+golden_finger:
+  name: ""
+  type: ""               # 系统/重生/异能/传承
+  what_it_does: ""
+  cost: ""               # 没有代价的金手指会毁掉张力
+  limit: ""              # 什么时候不能用
+  growth: ""             # 怎么升级
+  revealed_to: []        # 谁知道

@@ -1,0 +1,13 @@
+# 组织 / 势力。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+orgs:
+  - name: ""
+    type: ""            # 门派/公司/官府/家族
+    goal: ""
+    leader: ""
+    stance: ""          # 对主角
+    resource: ""
+    weakness: ""

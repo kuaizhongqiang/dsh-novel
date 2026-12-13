@@ -101,6 +101,15 @@ if (existsSync(worksDir)) {
       }
     }
 
+    const canonDir = path.join(dir, 'canon');
+    if (existsSync(canonDir)) {
+      for (const sub of ['agent', 'human']) {
+        if (!existsSync(path.join(canonDir, sub))) {
+          errors.push(`works/${name}/canon: 缺少 ${sub}/（双份 canon，见 ADR-0016）`);
+        }
+      }
+    }
+
     const reviewsDir = path.join(dir, 'reviews');
     if (existsSync(reviewsDir)) {
       for (const f of readdirSync(reviewsDir)) {
