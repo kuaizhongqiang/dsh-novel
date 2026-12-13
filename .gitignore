@@ -18,6 +18,7 @@ Thumbs.db
 # 本地私密数据
 .env
 .env.*
+!.env.example
 *.local.md
 
 # 作品数据不入 public 仓库（Q6 结论）
