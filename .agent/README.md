@@ -13,6 +13,7 @@
     orchestrate.mjs             # 编排器：读盘算下一步、应用审校单、推导 phase
     library.mjs                 # 阅读器数据层（library.json）
     search.mjs                  # 关键词检索
+    index.mjs                   # 切块索引：建/查向量索引（需要 embedding 服务）
     env.mjs / setup.mjs / embed.mjs  # 环境体检、一键启动、embedding 客户端
 ```
 
@@ -24,6 +25,8 @@ npm run validate     # 等价于 node .agent/tools/validate.mjs
 npm run new-book -- --slug lingqifusu --title 灵契复苏 --platform generic
 npm run orchestrate -- --book lingqifusu            # 下一步该谁做什么（只读）
 npm run orchestrate -- --book lingqifusu --sync     # 按磁盘重算并写回 phase
+npm run search -- --q "回声" --book lingqifusu      # 词法检索（不依赖服务）
+npm run index -- --book lingqifusu --build          # 切块索引（需要 embedding 服务）
 ```
 
 ## 边界

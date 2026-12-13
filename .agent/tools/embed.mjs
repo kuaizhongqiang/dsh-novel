@@ -3,6 +3,8 @@
 // 用法：
 //   node .agent/tools/embed.mjs --check
 //   node .agent/tools/embed.mjs --text "陈默听见了回声"
+//   node .agent/tools/embed.mjs --in texts.txt --out vectors.json
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadEnv, embedConfig } from './env.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -23,6 +25,22 @@ export async function embed(texts, cfg) {
   return data.data.map((d) => d.embedding);
 }
 
+/** 批量 embed：按 batchSize 分批，避免一次把整个索引塞进一个请求。 */
+export async function embedMany(texts, cfg, options = {}) {
+  const batchSize = options.batchSize ?? 16;
+  const out = [];
+  for (let i = 0; i < texts.length; i += batchSize) {
+    const batch = texts.slice(i, i + batchSize);
+    const vectors = await embed(batch, cfg);
+    if (vectors.length !== batch.length) {
+      throw new Error(`embedding 返回 ${vectors.length} 条，期望 ${batch.length} 条`);
+    }
+    out.push(...vectors);
+    options.onProgress?.(Math.min(i + batchSize, texts.length), texts.length);
+  }
+  return out;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const cfg = embedConfig(loadEnv());
@@ -38,12 +56,39 @@ async function main() {
   }
 
   const i = argv.indexOf('--text');
-  if (i < 0 || !argv[i + 1]) {
-    console.error('用法：node .agent/tools/embed.mjs --check | --text "..."');
-    process.exit(1);
+  if (i >= 0 && argv[i + 1]) {
+    const vectors = await embed([argv[i + 1]], cfg);
+    console.log(JSON.stringify({ dim: vectors[0].length, head: vectors[0].slice(0, 5) }));
+    return;
   }
-  const vectors = await embed([argv[i + 1]], cfg);
-  console.log(JSON.stringify({ dim: vectors[0].length, head: vectors[0].slice(0, 5) }));
+
+  // 批量：一行一段文本，输出 [[...], ...]（配合 .agent/tools/index.mjs 排查问题用）
+  const inFile = argv[argv.indexOf('--in') + 1];
+  if (argv.includes('--in') && inFile && existsSync(inFile)) {
+    const texts = readFileSync(inFile, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const started = Date.now();
+    const vectors = await embedMany(texts, cfg, {
+      onProgress: (done, total) => process.stderr.write(`\r  ${done}/${total}`),
+    });
+    process.stderr.write('\n');
+    const outIdx = argv.indexOf('--out');
+    const outFile = outIdx >= 0 ? argv[outIdx + 1] : null;
+    const payload = JSON.stringify(vectors);
+    if (outFile) writeFileSync(outFile, payload, 'utf8');
+    console.log(
+      `${vectors.length} 条 · ${vectors[0]?.length ?? 0} 维 · ${((Date.now() - started) / 1000).toFixed(1)}s` +
+        (outFile ? ` → ${outFile}` : ''),
+    );
+    return;
+  }
+
+  console.error(
+    '用法：node .agent/tools/embed.mjs --check | --text "…" | --in texts.txt [--out vectors.json]',
+  );
+  process.exit(1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

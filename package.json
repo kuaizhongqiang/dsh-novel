@@ -10,10 +10,11 @@
     "orchestrate": "node .agent/tools/orchestrate.mjs",
     "library": "node .agent/tools/library.mjs",
     "search": "node .agent/tools/search.mjs",
+    "index": "node .agent/tools/index.mjs",
     "setup": "node .agent/tools/setup.mjs",
     "doctor": "node .agent/tools/env.mjs",
     "embed": "node .agent/tools/embed.mjs",
-    "test": "node --test .agent/tests/orchestrate.test.mjs"
+    "test": "node --test .agent/tests/orchestrate.test.mjs .agent/tests/index.test.mjs"
   },
   "devDependencies": {
     "yaml": "^2.8.1"
