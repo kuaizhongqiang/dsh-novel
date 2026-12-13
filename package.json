@@ -8,6 +8,7 @@
     "validate": "node .agent/tools/validate.mjs",
     "new-book": "node .agent/tools/new-book.mjs",
     "orchestrate": "node .agent/tools/orchestrate.mjs",
+    "library": "node .agent/tools/library.mjs",
     "test": "node --test .agent/tests/orchestrate.test.mjs"
   },
   "devDependencies": {
