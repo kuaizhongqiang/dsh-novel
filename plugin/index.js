@@ -7,7 +7,17 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // 工具实现固定在插件所在的仓库里（plugin/ 的上一级）
-const TOOLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.agent', 'tools');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '..');
+const TOOLS_DIR = path.join(REPO_ROOT, '.agent', 'tools');
+
+// ctx.tools 必须先声明再用（cordis 的 inject 是硬依赖声明）；
+// webServer 用 ctx.get 取，缺它的 profile 里工具照常可用。
+export const inject = ['tools'];
+
+// 面板（Client 半）读数据的只读 HTTP 入口。前缀路由，落在 webServer 上；
+// 面板与阅读器都走这一条，避免两套数据整形（ADR-0019）。
+const API_PREFIX = '/api/novel/';
 
 const pad = (n) => String(n).padStart(4, '0');
 const text = (value) => [{ type: 'text', text: String(value) }];
@@ -64,9 +74,82 @@ function reviewSummary(root, book, chapter) {
   }
 }
 
-export function apply(ctx, config = {}) {
-  const root = config.root ?? process.cwd();
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
 
+// 面板要的是「书架 + 目录 + 提案箱」，不需要正文全文；正文按章另取。
+async function shelf(root) {
+  const { buildLibrary } = (await tools()).library;
+  const lib = buildLibrary(root, { withContent: false });
+  return { generatedAt: lib.generatedAt, books: lib.books };
+}
+
+async function chapterPayload(root, book, chapter) {
+  const file = readChapter(root, book, chapter);
+  if (!file) return null;
+  const raw = readFileSync(file, 'utf8');
+  const lines = raw.split(/\r?\n/);
+  const headIdx = lines.findIndex((l) => l.trim().startsWith('#'));
+  let title = path.basename(file).replace(/^\d{4}-/, '').replace(/\.md$/, '');
+  let body = raw;
+  if (headIdx >= 0) {
+    const hm = /^#+\s*(?:第\s*\d+\s*章[　\s]*)?(.*)$/.exec(lines[headIdx].trim());
+    if (hm && hm[1].trim()) title = hm[1].trim();
+    body = lines.slice(headIdx + 1).join('\n').replace(/^\s*\n/, '');
+  }
+  return { n: chapter, title, file: path.relative(root, file).split(path.sep).join('/'), content: body, review: reviewSummary(root, book, chapter) };
+}
+
+async function handleApi(root, request) {
+  const url = new URL(request.url);
+  const route = url.pathname.slice(API_PREFIX.length - 1); // 保留前导 /
+  const params = url.searchParams;
+
+  if (request.method === 'GET' && (route === '/' || route === '')) {
+    const { books } = await shelf(root);
+    return json({ ok: true, books: books.length, prefix: API_PREFIX });
+  }
+
+  if (request.method === 'GET' && route === '/library') {
+    return json(await shelf(root));
+  }
+
+  if (request.method === 'GET' && route === '/chapter') {
+    const book = params.get('book');
+    const n = Number(params.get('n'));
+    if (!book || !Number.isInteger(n) || n < 1) return json({ error: '需要 book 与正整数 n' }, 400);
+    const payload = await chapterPayload(root, book, n);
+    if (!payload) return json({ error: `works/${book} 没有第 ${n} 章正文` }, 404);
+    return json(payload);
+  }
+
+  if (request.method === 'POST' && route === '/proposal') {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: '请求体不是 JSON' }, 400);
+    }
+    const { setProposalStatus } = (await tools()).library;
+    const result = setProposalStatus(root, String(body?.book ?? ''), String(body?.id ?? ''), String(body?.status ?? ''));
+    return json(result, result.ok ? 200 : 400);
+  }
+
+  return json({ error: `未知路由 ${url.pathname}`, routes: ['/library', '/chapter', '/proposal'] }, 404);
+}
+
+export function apply(ctx, config = {}) {
+  // 默认用插件所在的仓库根（plugin/ 的上一级）：进程工作目录是 DSH 的目录，
+  // 拿它当作品根只会找不到 works/。作品在别处时用 config.root 指过去。
+  const root = config.root ?? REPO_ROOT;
+
+  // 注册即资源：disposers 同时由返回的清理函数与 fiber effect 负责。
+  // 只靠返回的清理在 HMR 重载时会漏，漏掉的 webServer 路由会让下一次激活
+  // 撞上“duplicate prefix route”，所以这里再挂一份 ctx.effect。
   const disposers = [
     ctx.tools.register({
       name: 'novel_next',
@@ -193,7 +276,23 @@ export function apply(ctx, config = {}) {
     }),
   ];
 
-  return () => {
-    for (const dispose of disposers) dispose();
+  const flush = () => {
+    for (const dispose of disposers.splice(0)) dispose();
   };
+  if (typeof ctx.effect === 'function') ctx.effect(() => flush);
+
+  // webServer 是可选依赖：没有它的 profile 里工具照常可用，只是没有面板数据入口
+  const webServer = ctx.get ? ctx.get('webServer') : undefined;
+  if (webServer) {
+    disposers.push(
+      webServer.register({
+        kind: 'prefix',
+        path: API_PREFIX,
+        auth: 'required',
+        resource: (request) => handleApi(root, request),
+      }),
+    );
+  }
+
+  return flush;
 }

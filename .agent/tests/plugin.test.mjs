@@ -10,7 +10,7 @@ const BODY = '陈默听见轨道回声。'.repeat(40);
 function makeBook() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'dsh-novel-plugin-'));
   const dir = path.join(root, 'works', 'demo');
-  for (const sub of ['chapters', 'outline/chapters', 'reviews', 'canon/agent', 'canon/human']) {
+  for (const sub of ['chapters', 'outline/chapters', 'reviews', 'canon/agent', 'canon/human', 'canon/proposals']) {
     mkdirSync(path.join(dir, sub), { recursive: true });
   }
   writeFileSync(path.join(dir, 'config-check'), '');
@@ -52,21 +52,42 @@ function makeBook() {
     }),
   );
   writeFileSync(path.join(dir, 'canon', 'agent', 'characters.yml'), 'characters:\n  - name: 陈默\n    want: 找回妹妹\n');
+  writeFileSync(
+    path.join(dir, 'canon', 'proposals', 'P-20260101-01-改设定.md'),
+    '---\nid: P-20260101-01\nstatus: proposed\ncreated: "2026-01-01"\naffects: canon/agent/world.yml\n---\n\n## 改什么\n\n改一条规则。\n',
+  );
+  writeFileSync(path.join(dir, 'canon', 'proposals', 'README.md'), '# 提案\n');
   return root;
 }
 
 function mount(root) {
   const registered = new Map();
+  const routes = new Map();
+  const effects = [];
   const ctx = {
+    effect(execute) {
+      const dispose = execute();
+      effects.push(dispose);
+      return () => dispose?.();
+    },
     tools: {
       register(def) {
         registered.set(def.name, def);
         return () => registered.delete(def.name);
       },
     },
+    get(name) {
+      if (name !== 'webServer') return undefined;
+      return {
+        register(route) {
+          routes.set(route.path, route);
+          return () => routes.delete(route.path);
+        },
+      };
+    },
   };
   const dispose = apply(ctx, { root });
-  return { registered, dispose };
+  return { registered, routes, effects, dispose };
 }
 
 test('注册四个工具，名字与顺序固定', () => {
@@ -141,5 +162,105 @@ test('dispose 会注销全部工具', () => {
   assert.equal(registered.size, 4);
   dispose();
   assert.equal(registered.size, 0);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// --- 面板数据入口（/api/novel/）---
+
+function api(routes, path, init) {
+  const route = routes.get('/api/novel/');
+  assert.ok(route, '没有注册 /api/novel/ 前缀路由');
+  return route.resource(new Request(`http://local${path}`, init));
+}
+
+test('注册只读面板入口：前缀路由 + 需要登录', () => {
+  const root = makeBook();
+  const { routes, dispose } = mount(root);
+  const route = routes.get('/api/novel/');
+  assert.equal(route.kind, 'prefix');
+  assert.equal(route.auth, 'required');
+  dispose();
+  assert.equal(routes.size, 0);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('清理挂在 ctx.effect 上：HMR 重载不会漏掉路由（否则第二次激活撞 duplicate）', () => {
+  const root = makeBook();
+  const { registered, routes, effects } = mount(root);
+  assert.equal(effects.length, 1, '应该注册一个 fiber effect');
+  for (const cleanup of effects) cleanup?.();
+  assert.equal(registered.size, 0);
+  assert.equal(routes.size, 0);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/library 给书架：带提案箱、不带正文全文', async () => {
+  const root = makeBook();
+  const { routes } = mount(root);
+  const res = await api(routes, '/api/novel/library');
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.books.length, 1);
+  const book = data.books[0];
+  assert.equal(book.slug, 'demo');
+  assert.equal(book.chapters[0].n, 1);
+  assert.equal(book.chapters[0].content, undefined, '书架不该带正文全文');
+  assert.deepEqual(
+    book.proposals.map((p) => [p.id, p.status, p.title]),
+    [['P-20260101-01', 'proposed', '改设定']],
+  );
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/chapter 取一章正文与审校摘要', async () => {
+  const root = makeBook();
+  const { routes } = mount(root);
+  const res = await api(routes, '/api/novel/chapter?book=demo&n=1');
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.title, '回声');
+  assert.match(data.content, /陈默听见轨道回声/);
+  assert.equal(data.review.pass, true);
+  assert.equal(data.review.total, 8);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/chapter 缺章或参数非法时明确报错', async () => {
+  const root = makeBook();
+  const { routes } = mount(root);
+  const missing = await api(routes, '/api/novel/chapter?book=demo&n=9');
+  assert.equal(missing.status, 404);
+  assert.match((await missing.json()).error, /没有第 9 章/);
+  const bad = await api(routes, '/api/novel/chapter?book=demo');
+  assert.equal(bad.status, 400);
+  const unknown = await api(routes, '/api/novel/nope');
+  assert.equal(unknown.status, 404);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('/proposal 只改 front matter 的 status，其余字节原样', async () => {
+  const root = makeBook();
+  const { routes } = mount(root);
+  const res = await api(routes, '/api/novel/proposal', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ book: 'demo', id: 'P-20260101-01', status: 'approved' }),
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, id: 'P-20260101-01', status: 'approved', file: 'canon/proposals/P-20260101-01-改设定.md' });
+  const raw = (await import('node:fs')).readFileSync(
+    path.join(root, 'works', 'demo', 'canon', 'proposals', 'P-20260101-01-改设定.md'),
+    'utf8',
+  );
+  assert.match(raw, /^status: approved$/m);
+  assert.match(raw, /## 改什么\n\n改一条规则。/);
+
+  const bad = await api(routes, '/api/novel/proposal', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ book: 'demo', id: 'P-20260101-01', status: '乱写' }),
+  });
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).ok, false);
   rmSync(root, { recursive: true, force: true });
 });
