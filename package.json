@@ -9,6 +9,7 @@
     "new-book": "node .agent/tools/new-book.mjs",
     "orchestrate": "node .agent/tools/orchestrate.mjs",
     "library": "node .agent/tools/library.mjs",
+    "search": "node .agent/tools/search.mjs",
     "test": "node --test .agent/tests/orchestrate.test.mjs"
   },
   "devDependencies": {
