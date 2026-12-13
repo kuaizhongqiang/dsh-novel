@@ -21,6 +21,7 @@
 |---|---|---|---|
 | `works/<book>/canon/agent/` | 结构化设定（YAML，权威）：世界、人物、地点、组织、名词、时间线、金手指、小传 | 全部角色 | **仅大纲角色 + 人** |
 | `works/<book>/canon/human/` | 人读简版（Markdown） | 全部角色 | **人**；大纲角色负责把人工改动回写 agent 版 |
+| `works/<book>/canon/proposals/` | 设定变更提案 | 全部角色 | 全部角色可新建；人改状态；大纲应用后归档 |
 | `works/<book>/outline/` | 卷纲、章纲、伏笔表 | 全部角色 | **仅大纲角色 + 人** |
 | `works/<book>/chapters/` | 正文，`NNNN-标题.md` | 写作、审核 | **仅写作角色** |
 | `works/<book>/reviews/` | 审校单，`NNNN.json` | 写作、大纲 | **仅审核角色** |
@@ -31,6 +32,7 @@
 
 - **单一事实源**：同一信息只允许有一个权威位置。人物设定在 `canon/`，章纲在 `outline/`，不在正文里“顺便交代”后就算数。
 - **canon 双份**：`canon/agent/` 是权威结构，`canon/human/` 是人读镜像。人改 human 版后，大纲角色下次开工先做 diff、回写 agent 版并记 CHANGELOG；agent 版不得静默覆盖人工改动。
+- **设定变更走提案**：任何角色发现设定要改，只在 `canon/proposals/` 新建提案，不直接改 canon；人把 `status` 改为 `approved` / `rejected`；大纲角色开工时应用 `approved` 提案、记 CHANGELOG、归档。提案不阻塞写作。
 - **只追加、不静默改写**：`canon/` 的修改必须在 `canon/CHANGELOG.md` 留一行记录（改了什么、为什么、影响哪些章）。
 - **正文只由写作角色写**。审核角色只产出审校单，不得直接改正文；大纲角色不得改正文。
 - **状态可重建**：删掉 `state.json` 也应能从目录结构重建进度。任何关键状态都必须能从文件推导出来。

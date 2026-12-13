@@ -108,6 +108,17 @@ if (existsSync(worksDir)) {
           errors.push(`works/${name}/canon: 缺少 ${sub}/（双份 canon，见 ADR-0016）`);
         }
       }
+
+      const proposalsDir = path.join(canonDir, 'proposals');
+      if (existsSync(proposalsDir)) {
+        for (const f of readdirSync(proposalsDir)) {
+          if (!f.endsWith('.md') || f === 'README.md' || f.startsWith('_')) continue;
+          const text = readFileSync(path.join(proposalsDir, f), 'utf8');
+          if (!/^status:\s*(proposed|approved|rejected|applied)\s*$/m.test(text)) {
+            errors.push(`works/${name}/canon/proposals/${f}: 缺少合法 status（proposed/approved/rejected/applied）`);
+          }
+        }
+      }
     }
 
     const reviewsDir = path.join(dir, 'reviews');
