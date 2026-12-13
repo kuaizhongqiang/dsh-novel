@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "dsh-novel tools and bookshelf panel",
-    "description": "Drive the four-stage novel loop from DSH: what the next chapter needs, read a chapter, search canon and foreshadowing, apply a review; the Bookshelf panel shows progress, chapter text, and canon change proposals.",
+    "description": "Drive the four-stage novel loop from DSH: tools for the next step, reading chapters, searching canon, applying reviews; the /novel command and Bookshelf panel show progress, chapter text, and canon change proposals.",
     "detail": "docs/DETAIL.md"
   }
 }

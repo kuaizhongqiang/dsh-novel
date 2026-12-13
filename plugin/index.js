@@ -82,6 +82,75 @@ function reviewSummary(root, book, chapter) {
   }
 }
 
+// 工具和 /novel 命令共用这几段渲染：命令不重复实现状态机（#41）。
+async function nextText(root, book, contextPercent = null) {
+  const { orchestrate } = await tools();
+  return describeNext(orchestrate.computeNext(root, book, { contextPercent }));
+}
+
+async function readText(root, book, chapterArg, maxChars = 6000) {
+  const { orchestrate } = await tools();
+  const state = orchestrate.readState(root, book);
+  const chapter = Number(chapterArg ?? state.chapter);
+  const file = readChapter(root, book, chapter);
+  if (!file) return `第 ${chapter} 章没有正文（chapters/${pad(chapter)}-*.md）`;
+
+  const raw = readFileSync(file, 'utf8');
+  const body = raw.length > maxChars ? `${raw.slice(0, maxChars)}\n…（已截断，共 ${raw.length} 字）` : raw;
+  const rv = reviewSummary(root, book, chapter);
+  const head = `第 ${chapter} 章 · ${path.relative(root, file).split(path.sep).join('/')}\n`;
+  const tail = rv
+    ? `\n\n审校单：${rv.pass ? '通过' : '未通过'} · 总分 ${rv.total} · 冲突 ${rv.conflicts} · mustFix ${rv.mustFix.length} 条`
+    : '\n\n审校单：无';
+  return head + body + tail;
+}
+
+async function applyText(root, book, dryRun = false) {
+  const { orchestrate } = await tools();
+  const { state, result } = orchestrate.applyReview(root, book, { dryRun });
+  const verdict = result.escalate
+    ? `升级给人（${result.escalateReason}）`
+    : result.pass
+      ? '通过'
+      : '打回写作';
+  return (
+    `第 ${state.chapter} 章 · ${verdict} · 汉字 ${result.words}` +
+    (result.wordIssue ? '（字数越界）' : '') +
+    `\n→ 现在：${state.chapter} 章 · ${state.chapterStatus} · phase ${state.phase} · 改稿轮 ${state.reviseRounds}` +
+    (dryRun ? '\n（dryRun，未写盘）' : '')
+  );
+}
+
+function shelfBooks(root) {
+  return tools().then(({ library }) => library.buildLibrary(root, { withContent: false }).books);
+}
+
+// 命令里 book 可省略的前提是「只有一本」，不替人猜。
+async function resolveBook(root, slug) {
+  const books = (await shelfBooks(root)).map((b) => b.slug);
+  if (!books.length) throw new Error('works/ 下还没有作品');
+  if (slug) {
+    if (!books.includes(slug)) throw new Error(`没有作品 ${slug}（有：${books.join(' / ')}）`);
+    return slug;
+  }
+  if (books.length === 1) return books[0];
+  throw new Error(`有 ${books.length} 本，请写明 book：${books.join(' / ')}`);
+}
+
+async function statusText(root) {
+  const books = await shelfBooks(root);
+  if (!books.length) return 'works/ 下还没有作品。新建：npm run new-book -- --slug <slug> --title <书名>';
+  const lines = [];
+  for (const b of books) {
+    const pending = b.proposals.filter((p) => p.status === 'proposed').length;
+    lines.push(
+      `[${b.slug}] ${b.title} · phase ${b.phase} · 第 ${b.chapter} 章（${b.chapterStatus}）· ${b.chapters.length} 章正文` +
+        (pending ? ` · 待审批提案 ${pending}` : ''),
+    );
+  }
+  return lines.join('\n');
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -197,11 +266,8 @@ export function apply(ctx, config = {}) {
       },
       output: textOutput,
       async execute(args) {
-        const { orchestrate } = await tools();
-        const next = orchestrate.computeNext(root, String(args.book), {
-          contextPercent: typeof args.contextPercent === 'number' ? args.contextPercent : null,
-        });
-        return { text: describeNext(next) };
+        const contextPercent = typeof args.contextPercent === 'number' ? args.contextPercent : null;
+        return { text: await nextText(root, String(args.book), contextPercent) };
       },
     }),
 
@@ -220,21 +286,7 @@ export function apply(ctx, config = {}) {
       },
       output: textOutput,
       async execute(args) {
-        const { orchestrate } = await tools();
-        const state = orchestrate.readState(root, String(args.book));
-        const chapter = Number(args.chapter ?? state.chapter);
-        const file = readChapter(root, String(args.book), chapter);
-        if (!file) return { text: `第 ${chapter} 章没有正文（chapters/${pad(chapter)}-*.md）` };
-
-        const raw = readFileSync(file, 'utf8');
-        const limit = Number(args.maxChars ?? 6000);
-        const body = raw.length > limit ? `${raw.slice(0, limit)}\n…（已截断，共 ${raw.length} 字）` : raw;
-        const rv = reviewSummary(root, String(args.book), chapter);
-        const head = `第 ${chapter} 章 · ${path.relative(root, file).split(path.sep).join('/')}\n`;
-        const tail = rv
-          ? `\n\n审校单：${rv.pass ? '通过' : '未通过'} · 总分 ${rv.total} · 冲突 ${rv.conflicts} · mustFix ${rv.mustFix.length} 条`
-          : '\n\n审校单：无';
-        return { text: head + body + tail };
+        return { text: await readText(root, String(args.book), args.chapter, Number(args.maxChars ?? 6000)) };
       },
     }),
 
@@ -285,22 +337,7 @@ export function apply(ctx, config = {}) {
       },
       output: textOutput,
       async execute(args) {
-        const { orchestrate } = await tools();
-        const { state, result } = orchestrate.applyReview(root, String(args.book), {
-          dryRun: Boolean(args.dryRun),
-        });
-        const verdict = result.escalate
-          ? `升级给人（${result.escalateReason}）`
-          : result.pass
-            ? '通过'
-            : '打回写作';
-        return {
-          text:
-            `第 ${state.chapter} 章 · ${verdict} · 汉字 ${result.words}` +
-            (result.wordIssue ? '（字数越界）' : '') +
-            `\n→ 现在：${state.chapter} 章 · ${state.chapterStatus} · phase ${state.phase} · 改稿轮 ${state.reviseRounds}` +
-            (args.dryRun ? '\n（dryRun，未写盘）' : ''),
-        };
+        return { text: await applyText(root, String(args.book), Boolean(args.dryRun)) };
       },
     }),
   ];
@@ -327,5 +364,59 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  // /novel 命令族：给人用的入口，底层调的是同一套编排器与渲染，不另写状态机。
+  const commands = ctx.get ? ctx.get('commands') : undefined;
+  if (commands) {
+    disposers.push(commands.register(novelCommand(root)));
+  }
+
   return flush;
+}
+
+const NOVEL_USAGE =
+  '用法：/novel status ｜ /novel next [book] ｜ /novel read <book> [章] [字数上限] ｜ /novel apply <book> [--dry]';
+
+function novelCommand(root) {
+  return {
+    name: 'novel',
+    description: '看作品进度、下一步该谁做、读一章、应用审校单（只调编排器，不重复实现状态机）',
+    input: { hint: 'status | next [book] | read <book> [章] | apply <book> [--dry]' },
+    async handler(invocation) {
+      const raw = String(invocation?.rawInput ?? '').trim();
+      const argv = raw.replace(/^\/?novel\b/, '').trim().split(/\s+/).filter(Boolean);
+      const sub = (argv.shift() ?? 'status').toLowerCase();
+      const dry = argv.includes('--dry');
+      const rest = argv.filter((a) => a !== '--dry');
+
+      try {
+        switch (sub) {
+          case 'status':
+            return { kind: 'success', text: await statusText(root) };
+          case 'next': {
+            const book = await resolveBook(root, rest[0]);
+            return { kind: 'success', text: await nextText(root, book) };
+          }
+          case 'read': {
+            if (!rest.length) return { kind: 'error', text: `read 需要 book。${NOVEL_USAGE}` };
+            const book = await resolveBook(root, rest[0]);
+            const chapter = rest[1] === undefined ? undefined : Number(rest[1]);
+            if (chapter !== undefined && (!Number.isInteger(chapter) || chapter < 1)) {
+              return { kind: 'error', text: `章号要是正整数。${NOVEL_USAGE}` };
+            }
+            const maxChars = rest[2] === undefined ? 6000 : Number(rest[2]);
+            return { kind: 'success', text: await readText(root, book, chapter, Number.isFinite(maxChars) ? maxChars : 6000) };
+          }
+          case 'apply': {
+            if (!rest.length) return { kind: 'error', text: `apply 需要 book。${NOVEL_USAGE}` };
+            const book = await resolveBook(root, rest[0]);
+            return { kind: 'success', text: await applyText(root, book, dry) };
+          }
+          default:
+            return { kind: 'error', text: `不认识的子命令 ${sub}。${NOVEL_USAGE}` };
+        }
+      } catch (error) {
+        return { kind: 'error', text: String(error?.message ?? error) };
+      }
+    },
+  };
 }
