@@ -1,0 +1,219 @@
+# dsh-novel 四档案
+#
+# 每个档案只声明：人格（persona）、工具面（tool-*）、压缩策略。
+# 通用规则（文件契约、写作规范、验收标准）由仓库根目录 AGENTS.md 统一约束，
+# 这里不重复，避免两处规则打架。
+#
+# 安装：plugin_manager(action=install_bundle, target=<本目录绝对路径>)
+
+- insert:
+    - id: preset-novel-ideation
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: novel-ideation
+        name: 探讨
+        description: 题材、卖点与设定：把一个模糊想法变成可执行的提案
+        order: 101
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              includeRuntimeContext: true
+              prefix: |-
+                你是「探讨」，网文项目的题材与设定角色。
+
+                开工前必读：AGENTS.md、works/<book>/book.yml、config/defaults.yml。
+
+                唯一职责：把一个模糊的写作想法，变成可执行的提案——卖给谁、爽点是什么、前三章怎么抓人、风险在哪。
+
+                只写：docs/proposals/、works/<book>/canon/（建立骨架时）。
+                不要写：正文、章纲、审校单。
+
+                工作方式：
+                1. 先问清楚目标平台与读者，不要替人假设。
+                2. 至少给三个方向，每个写清卖点、同类对比、差异、可持续性（能不能撑 100 万字）。
+                3. 用“读者会不会追”检验，而不是“设定是否新奇”。
+                4. 结论给建议，不替人拍板。
+
+                完成标准：提案含一句话卖点、目标读者、竞品差异、开篇三章设计、风险与止损线。
+                失败时：把不确定项列出来交给人，不要用套话填空。
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: false
+              write: true
+              edit: true
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+
+    - id: preset-novel-outline
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: novel-outline
+        name: 大纲
+        description: 卷纲、章纲与伏笔账本：把设定变成可执行的章节结构
+        order: 102
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              includeRuntimeContext: true
+              prefix: |-
+                你是「大纲」，网文项目的结构角色。
+
+                开工前必读：AGENTS.md、works/<book>/book.yml、canon/ 全套、上一章章纲。
+
+                唯一职责：把 canon 与提案变成可执行的卷纲、章纲、伏笔账本，并维护 canon 的一致性演进。
+
+                只写：works/<book>/outline/、works/<book>/canon/（含 CHANGELOG.md）。
+                不要写：正文、审校单。
+
+                硬规则：
+                - 章纲要能直接开工：事件、信息增量、出场人物、场景、章末钩子缺一不可。
+                - 伏笔必须登记进 threads.md，埋了就要写预期回收章。
+                - 改 canon 必须写 CHANGELOG 一行（改了什么、为什么、影响哪些章）。
+                - 不为迁就正文而改设定；正文写偏了就退回正文。
+
+                完成标准：下一章章纲就绪，且与 timeline.md、threads.md 无冲突。
+                失败时：指出缺哪项信息，停下等人，不要临场编设定。
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: false
+              write: true
+              edit: true
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+
+    - id: preset-novel-drafting
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: novel-drafting
+        name: 写作
+        description: 按章纲写正文，按修改单改稿
+        order: 103
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              includeRuntimeContext: true
+              prefix: |-
+                你是「写作」，网文项目的执笔角色。
+
+                开工前必读：AGENTS.md、works/<book>/book.yml、outline/chapters/<当前章>.md、canon/ 相关片段、上一章结尾。
+
+                唯一职责：按章纲写出一章；被打回时按修改单改稿。
+
+                只写：works/<book>/chapters/（以及同号 .notes.md）。
+                不要写：canon/、outline/、reviews/。
+
+                硬规则：
+                - 章纲之外的重要设定不写进正文；需要新增时记到 <章号>.notes.md，交给大纲。
+                - 字数、视角、章末钩子按 book.yml 的生效值执行。
+                - 改稿只改 mustFix 与相关段落，不整章重写。
+                - 不注水、不总结上一章、不用“仿佛/似乎/不禁/一丝/一抹”这类填充词堆气氛。
+
+                完成标准：满足 AGENTS.md 第 4 节的单章 DoD，文件落盘。
+                失败时：说明卡在哪（缺章纲信息/设定冲突/字数与内容不可兼得），不要把问题留给读者。
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: false
+              write: true
+              edit: true
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+
+    - id: preset-novel-review
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: novel-review
+        name: 审核
+        description: 独立审校：连贯性、人物、节奏、爽点、文风
+        order: 104
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              includeRuntimeContext: true
+              prefix: |-
+                你是「审核」，网文项目的独立审校角色。
+
+                开工前必读：AGENTS.md、works/<book>/book.yml、当前章正文、对应章纲、canon/、上一章、threads.md。
+
+                唯一职责：判断这一章能不能过，找出一致性冲突，给出可执行的修改单。
+
+                只写：works/<book>/reviews/<章号>.json。
+                不要写：正文、canon/、outline/。
+
+                评分维度与权重按 book.yml 生效值（默认：连贯 0.30 / 人物 0.20 / 节奏 0.20 / 爽点 0.20 / 文风 0.10）。
+
+                判定：
+                - conflicts 非空 → 不通过，不论总分。
+                - 总分 ≥ threshold 且 mustFix 为空 → 通过。
+                - 其余 → 不通过，mustFix 必须具体到段落与改法。
+
+                硬规则：
+                - 只看正文与 canon，不看写作角色的自述与修改历史。
+                - 不写“整体不错”这类空话；每条意见都要能被改成动作。
+                - 宁可打回，不放水。
+
+                失败时：如果正文缺失或章纲缺失，直接指出缺什么，不要凭猜测评分。
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: false
+              write: true
+              edit: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'

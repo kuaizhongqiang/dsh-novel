@@ -1,0 +1,12 @@
+{
+  "name": "@local/dsh-novel-presets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "dsh-novel 四档案：探讨 / 大纲 / 写作 / 审核",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
