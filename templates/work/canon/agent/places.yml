@@ -1,0 +1,12 @@
+# 地点。只收录会影响剧情的。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+places:
+  - name: ""
+    region: ""
+    description: ""
+    who_controls: ""
+    danger: ""          # 这里的风险
+    first_seen_chapter: 0

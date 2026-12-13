@@ -1,0 +1,15 @@
+# 专有名词的唯一写法。正文、章纲、审校都以这张表为准，同义写法视为冲突。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+names:
+  - term: ""
+    type: person        # person / place / skill / org / item / title
+    note: ""
+
+rules:
+  person: ""             # 命名规则
+  place: ""
+  skill: ""
+  org: ""

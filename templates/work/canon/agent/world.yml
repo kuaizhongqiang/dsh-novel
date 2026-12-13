@@ -1,0 +1,33 @@
+# agent 版：结构化、可检索、字段名英文、值可中文。
+# 权威来源。人读简版见 ../human/world.md；改动必须记 ../CHANGELOG.md。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+one_liner: ""          # 一句话：这是什么地方、什么时代、最特别的规则
+
+rules:                 # 会逼角色做选择的规则，不写百科
+  - name: ""
+    description: ""
+    cost: ""           # 用它的代价
+    controlled_by: ""
+
+geography:
+  - name: ""
+    type: ""           # 城/山/秘境/据点
+    position: ""
+    note: ""
+
+factions:
+  - name: ""
+    stance: ""         # 与主角：敌对/中立/合作
+    goal: ""
+    resource: ""
+
+society:
+  currency: ""
+  classes: []
+  transport: ""
+  communication: ""
+
+taboos: []             # 不能提前解释的东西

@@ -1,0 +1,21 @@
+# 人物。每个必须有 want / fear / flaw / voice，缺一项就是纸片人。
+meta:
+  updated: "{{date}}"
+  version: 1
+
+characters:
+  - id: protagonist
+    name: ""
+    role: protagonist   # protagonist / ally / antagonist / minor
+    age: ""
+    identity: ""
+    want: ""            # 当下想要什么
+    fear: ""
+    flaw: ""
+    voice: ""           # 口头禅、句长、用词
+    arc: ""             # 成长弧线
+    relationships:
+      - with: ""
+        type: ""
+        note: ""
+    status: alive       # alive / dead / missing / unknown
