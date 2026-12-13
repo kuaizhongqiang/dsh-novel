@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 编排器 v0：只做状态机与落盘，不调模型。
 // 角色（探讨/大纲/写作/审核）由人和 agent 按 next action 去执行，执行完再由本脚本推进状态。
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import YAML from 'yaml';
@@ -77,6 +77,16 @@ export function reviewFile(root, slug, chapter) {
   return existsSync(file) ? file : null;
 }
 
+export function archiveReview(root, slug, chapter, tag) {
+  const file = reviewFile(root, slug, chapter);
+  if (!file) return null;
+  const dir = path.join(bookDir(root, slug), 'reviews', 'archive');
+  mkdirSync(dir, { recursive: true });
+  const dest = path.join(dir, `${pad(chapter)}-${tag}.json`);
+  renameSync(file, dest);
+  return dest;
+}
+
 function wordCount(file) {
   return readFileSync(file, 'utf8').replace(/\s/g, '').length;
 }
@@ -115,6 +125,10 @@ export function computeNext(root, slug, options = {}) {
   // 以文件为准，状态只作展示：章纲 → 正文 → 审校单 → 应用。
   if (!outline) {
     return { ...detail, action: 'outline', actor: '大纲', reason: `缺 outline/chapters/${pad(chapter)}.md` };
+  }
+  // 写作改稿中：稿子已存在也不催审核，等写作显式交付
+  if (state.chapterStatus === 'writing') {
+    return { ...detail, action: 'write', actor: '写作', outline: path.relative(root, outline) };
   }
   if (!draft) {
     return { ...detail, action: 'write', actor: '写作', outline: path.relative(root, outline) };
@@ -178,6 +192,8 @@ export function applyReview(root, slug, options = {}) {
 
   if (options.dryRun) return { state, result: { pass, escalate, escalateReason, words, wordIssue } };
 
+  // 打回的审校单归档，避免下一轮被重复 apply
+  if (!pass && !escalate) archiveReview(root, slug, n, `r${state.reviseRounds}`);
   writeState(root, slug, state);
   return { state, result: { pass, escalate, escalateReason, words, wordIssue } };
 }
@@ -229,6 +245,30 @@ export function describe(next) {
   }
 }
 
+/** 人工处理完 escalated 后恢复：状态回到 writing，旧审校单归档。 */
+export function resume(root, slug) {
+  const state = readState(root, slug);
+  if (state.chapterStatus !== 'escalated') {
+    throw new Error(`当前不是 escalated（${state.chapterStatus}），无需 resume`);
+  }
+  archiveReview(root, slug, state.chapter, 'superseded');
+  state.chapterStatus = 'writing';
+  state.reviseRounds = 0;
+  writeState(root, slug, state);
+  return state;
+}
+
+/** 写作交付：把状态从 writing 推到 reviewing，等审核。 */
+export function markWritten(root, slug) {
+  const state = readState(root, slug);
+  if (!chapterFile(root, slug, state.chapter)) {
+    throw new Error(`第 ${state.chapter} 章正文不存在，不能标记为已交付`);
+  }
+  state.chapterStatus = 'reviewing';
+  writeState(root, slug, state);
+  return state;
+}
+
 // ---------- CLI ----------
 function parseArgs(argv) {
   const args = {};
@@ -257,6 +297,16 @@ function main() {
   }
 
   try {
+    if (args.written) {
+      const state = markWritten(root, book);
+      console.log(`已标记交付：第 ${state.chapter} 章 · ${state.chapterStatus}`);
+      process.exit(0);
+    }
+    if (args.resume) {
+      const state = resume(root, book);
+      console.log(`已恢复：第 ${state.chapter} 章 · ${state.chapterStatus}`);
+      process.exit(0);
+    }
     if (args.apply) {
       const { state, result } = applyReview(root, book, { dryRun: Boolean(args['dry-run']) });
       if (args.json) console.log(JSON.stringify({ state, result }, null, 2));

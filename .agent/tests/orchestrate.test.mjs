@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { computeNext, applyReview } from '../tools/orchestrate.mjs';
+import { computeNext, applyReview, markWritten } from '../tools/orchestrate.mjs';
 
 const CONFIG_DEFAULTS = `chapter:
   minWords: 10
@@ -103,6 +103,7 @@ test('apply 通过后推进到下一章', () => {
 
 test('apply 不通过则回到写作', () => {
   const root = makeRoot({
+    outline: '章纲',
     chapter: BODY,
     review: passReview({ pass: false, total: 6 }),
     state: { chapterStatus: 'reviewing' },
@@ -111,6 +112,17 @@ test('apply 不通过则回到写作', () => {
   assert.equal(result.pass, false);
   assert.equal(state.chapterStatus, 'writing');
   assert.equal(state.reviseRounds, 1);
+  // 打回的审校单被归档，下一步应回到写作
+  assert.equal(computeNext(root, 'demo').action, 'write');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('标记交付后进入待审核', () => {
+  const root = makeRoot({ outline: '章纲', chapter: BODY, state: { chapterStatus: 'writing' } });
+  assert.equal(computeNext(root, 'demo').action, 'write');
+  const state = markWritten(root, 'demo');
+  assert.equal(state.chapterStatus, 'reviewing');
+  assert.equal(computeNext(root, 'demo').action, 'review');
   rmSync(root, { recursive: true, force: true });
 });
 
