@@ -31,7 +31,9 @@ flowchart LR
 ```
 AGENTS.md      智能体规则（先读这个）
 docs/          策划与设计：愿景、架构、档案、阅读器、路线图、决策记录
-presets/       四档案的 DSH preset 声明（M1 落地）
+config/        全局默认与各平台规则（defaults.yml + platforms/）
+templates/     作品模板：book.yml / state.json / canon / outline 骨架
+presets/       四档案的 DSH preset 声明（bundle，可安装）
 reader/        阅读器（M3 落地）
 works/         作品实例，一部作品一个目录
 ```
@@ -41,7 +43,8 @@ works/         作品实例，一部作品一个目录
 策划阶段。文档先于代码：先把“模式”定义清楚，再写预设和阅读器。
 
 - [x] 仓库与规则脚手架
-- [ ] 四档案定义（探讨 / 大纲 / 写作 / 审核）
+- [x] 四档案声明（探讨 / 大纲 / 写作 / 审核）与作品模板
+- [ ] 四档案安装验证
 - [ ] 单章闭环跑通（短篇实验）
 - [ ] 阅读器 MVP
 - [ ] 长篇连续性与质量曲线
