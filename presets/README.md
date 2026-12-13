@@ -34,6 +34,17 @@ plugin_manager(action="install_bundle", target="G:\\NovelWriting\\presets")
 - **规则单一来源**：文件契约、写作规范、DoD 全在根目录 `AGENTS.md`，改规则改那里，不改这里。
 - **配置在书里**：字数、阈值、权重、闸门都在 `works/<book>/book.yml`，档案不写死。
 
+## 能力边界（v0.2）
+
+各档案只做自己那一段；跨角色时**不代做**，建议新开 session 换档案：
+
+| 档案 | 做什么 | 不做什么 | 越界时怎么回 |
+|---|---|---|---|
+| 探讨 | 题材、卖点、世界观与人物提案 | 卷纲、章纲、正文、审校单 | “属于【大纲】/【写作】，建议新 session” |
+| 大纲 | canon、卷纲、章纲、伏笔、应用提案 | 正文、审校结论 | “属于【写作】/【审核】，建议新 session” |
+| 写作 | 当前章正文与 notes | canon、outline、reviews | “属于【大纲】/【审核】，建议新 session” |
+| 审核 | `reviews/NNNN.json` | 正文、设定 | “属于【写作】/【大纲】，建议新 session” |
+
 ## 已验证 / 未验证
 
 - 声明格式按 `@deepseek-ai/dsh-agent-preset` 的 bundle patch 写法（参考 `dsh-web-app` 的 `minimal.patch.yml`）。
